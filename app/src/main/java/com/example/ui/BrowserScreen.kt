@@ -2,12 +2,14 @@ package com.example.ui
 
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
+import android.view.ViewGroup
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -36,6 +38,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -45,6 +48,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.example.R
 import com.example.util.BrowserRules
+
+private const val START_PAGE = "https://duckduckgo.com/"
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -59,6 +64,7 @@ fun BrowserScreen(
   var webView by remember { mutableStateOf<WebView?>(null) }
   val focus = LocalFocusManager.current
   val context = LocalContext.current
+  val activity = LocalActivity.current
   val blockedMessage = stringResource(R.string.browser_blocked)
   val unsupportedMessage = stringResource(R.string.browser_unsupported)
 
@@ -103,9 +109,15 @@ fun BrowserScreen(
       if (loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
 
       AndroidView(
-        modifier = Modifier.weight(1f).fillMaxWidth(),
+        // Without clipping, a WebView can paint over the whole window, hiding the address bar.
+        modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds(),
         factory = { viewContext ->
-          WebView(viewContext).apply {
+          // Use the Activity context: the localized context cannot host WebView popups.
+          WebView(activity ?: viewContext).apply {
+            layoutParams = ViewGroup.LayoutParams(
+              ViewGroup.LayoutParams.MATCH_PARENT,
+              ViewGroup.LayoutParams.MATCH_PARENT,
+            )
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.allowFileAccess = false
@@ -141,7 +153,7 @@ fun BrowserScreen(
               }
             }
             setDownloadListener { url, _, _, _, _ -> requestDownload(url, this.url) }
-            if (currentUrl.isNotBlank()) loadUrl(currentUrl)
+            loadUrl(currentUrl.ifBlank { START_PAGE })
             webView = this
           }
         },
