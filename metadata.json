@@ -1,0 +1,6 @@
+{
+  "name": "Katalis DM",
+  "description": "Katalis Download Manager: Native Android download manager using OkHttp, Coroutines, HTTP Range resume, Room persistence, and MediaStore.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

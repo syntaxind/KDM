@@ -1,0 +1,131 @@
+<resources>
+    <string name="app_name">Katalis DM</string>
+    <string name="app_title_full">Katalis Download Manager</string>
+
+    <!-- Status Tabs -->
+    <string name="tab_all">Semua</string>
+    <string name="tab_active">Aktif</string>
+    <string name="tab_completed">Selesai</string>
+    <string name="tab_failed">Gagal</string>
+
+    <!-- Category Filters -->
+    <string name="category_all">Semua File</string>
+    <string name="category_video">Video</string>
+    <string name="category_music">Musik</string>
+    <string name="category_documents">Dokumen</string>
+    <string name="category_images">Gambar</string>
+    <string name="category_apk">APK</string>
+    <string name="category_archive">Arsip</string>
+    <string name="category_other">Lainnya</string>
+
+    <!-- Toolbar Actions -->
+    <string name="action_add_url">Tambah URL</string>
+    <string name="action_pause_all">Jeda Semua</string>
+    <string name="action_resume_all">Lanjut Semua</string>
+    <string name="action_delete">Hapus</string>
+    <string name="action_search">Cari</string>
+    <string name="action_sort">Urutkan</string>
+    <string name="action_settings">Preferensi</string>
+    <string name="action_close_search">Tutup pencarian</string>
+    <string name="action_clear_search">Hapus pencarian</string>
+    <string name="search_placeholder">Cari nama file atau URL…</string>
+
+    <!-- Item Actions -->
+    <string name="action_pause">Jeda</string>
+    <string name="action_resume">Lanjut</string>
+    <string name="action_retry">Coba Ulang</string>
+    <string name="action_open">Buka</string>
+    <string name="action_share">Bagikan</string>
+    <string name="action_copy_url">Salin URL</string>
+    <string name="action_delete_item">Hapus item</string>
+    <string name="action_select">Pilih</string>
+    <string name="action_select_all">Pilih semua</string>
+    <string name="action_clear_selection">Batal pilih</string>
+    <string name="selected_count">%1$d dipilih</string>
+
+    <!-- Sort Options -->
+    <string name="sort_title">Urutkan Unduhan</string>
+    <string name="sort_newest">Terbaru</string>
+    <string name="sort_oldest">Terlama</string>
+    <string name="sort_name_asc">Nama (A–Z)</string>
+    <string name="sort_name_desc">Nama (Z–A)</string>
+    <string name="sort_size_desc">Ukuran terbesar</string>
+    <string name="sort_size_asc">Ukuran terkecil</string>
+    <string name="sort_progress_desc">Progres tertinggi</string>
+
+    <!-- Download Statuses & Telemetry -->
+    <string name="status_queued">Antrean</string>
+    <string name="status_connecting">Menghubungkan…</string>
+    <string name="status_downloading">Mengunduh</string>
+    <string name="status_paused">Dijeda</string>
+    <string name="status_retrying">Mencoba ulang (%1$d/%2$d)…</string>
+    <string name="status_saving">Menyimpan ke Unduhan…</string>
+    <string name="status_completed">Selesai</string>
+    <string name="status_failed">Gagal</string>
+    <string name="eta_remaining">Sisa %1$s</string>
+    <string name="eta_unknown">Menghitung…</string>
+    <string name="size_unknown">Ukuran tidak diketahui</string>
+    <string name="range_supported">Dapat dijeda</string>
+    <string name="range_unsupported">Tanpa jeda</string>
+    <string name="engine_http">HTTP</string>
+
+    <!-- Add URL & Confirmation Dialogs -->
+    <string name="dialog_add_url_title">Unduhan Baru</string>
+    <string name="dialog_confirm_title">Konfirmasi Unduhan</string>
+    <string name="dialog_confirm_subtitle">Periksa detail tautan sebelum mulai mengunduh.</string>
+    <string name="dialog_source_share">Diterima dari menu Bagikan</string>
+    <string name="dialog_source_deeplink">Diterima dari tautan katalisdm://</string>
+    <string name="label_url">URL Unduhan</string>
+    <string name="placeholder_url">https://contoh.com/berkas.zip</string>
+    <string name="label_filename">Nama file</string>
+    <string name="hint_filename_auto">Deteksi otomatis dari URL</string>
+    <string name="label_detected_category">Kategori</string>
+    <string name="label_engine">Mesin</string>
+    <string name="btn_continue">Tinjau &amp; Konfirmasi</string>
+    <string name="btn_download_now">Mulai Unduh</string>
+    <string name="btn_cancel">Batal</string>
+    <string name="btn_paste">Tempel</string>
+    <string name="error_invalid_url">Masukkan URL http:// atau https:// yang valid</string>
+    <string name="error_unsupported_scheme">Skema tautan tidak didukung. Saat ini mesin HTTP/HTTPS aktif.</string>
+
+    <!-- Delete Dialogs -->
+    <string name="dialog_delete_title">Hapus Unduhan</string>
+    <string name="dialog_delete_single_message">Hapus \"%1$s\" dari daftar? File sementara yang belum selesai akan dibersihkan.</string>
+    <string name="dialog_delete_multiple_message">Hapus %1$d item terpilih dari daftar?</string>
+    <string name="dialog_delete_menu_completed">Hapus yang selesai</string>
+    <string name="dialog_delete_menu_failed">Hapus yang gagal</string>
+    <string name="dialog_delete_menu_all">Hapus semua daftar</string>
+    <string name="dialog_delete_menu_selected">Hapus terpilih (%1$d)</string>
+    <string name="btn_confirm_delete">Hapus</string>
+
+    <!-- Preferences Sheet -->
+    <string name="prefs_title">Preferensi</string>
+    <string name="prefs_theme_label">Tampilan</string>
+    <string name="prefs_theme_system">Sistem</string>
+    <string name="prefs_theme_light">Terang</string>
+    <string name="prefs_theme_dark">Gelap</string>
+    <string name="prefs_language_label">Bahasa</string>
+    <string name="prefs_language_system">Sistem</string>
+    <string name="prefs_language_id">Bahasa Indonesia</string>
+    <string name="prefs_language_en">English</string>
+    <string name="prefs_privacy_note">Luring-utama, tanpa pelacakan, tanpa iklan, tanpa login. File disimpan ke Unduhan publik lewat MediaStore.</string>
+
+    <!-- Empty States & Messages -->
+    <string name="empty_all_title">Belum ada unduhan</string>
+    <string name="empty_all_subtitle">Ketuk Tambah URL atau bagikan tautan ke Katalis untuk memulai unduhan yang dapat dijeda.</string>
+    <string name="empty_filtered_title">Tidak ada hasil yang cocok</string>
+    <string name="empty_filtered_subtitle">Coba ganti tab, bersihkan filter kategori, atau ubah kata kunci pencarian.</string>
+    <string name="empty_illustration_desc">Ilustrasi pengelola unduhan</string>
+    <string name="msg_url_copied">URL disalin ke papan klip</string>
+    <string name="msg_cannot_open_file">Tidak ada aplikasi untuk membuka file ini</string>
+    <string name="msg_paused_all">Unduhan aktif dijeda</string>
+    <string name="msg_resumed_all">Unduhan dijeda dilanjutkan</string>
+    <string name="msg_deleted_count">%1$d item dihapus</string>
+    <string name="msg_restart_no_range">Server tidak mendukung HTTP Range; mengulang dari 0%</string>
+
+    <!-- Notifications -->
+    <string name="notif_channel_name">Unduhan Aktif</string>
+    <string name="notif_channel_desc">Menampilkan progres unduhan Katalis yang sedang berjalan</string>
+    <string name="notif_downloading_title">Mengunduh %1$d file</string>
+    <string name="notif_downloading_single">%1$s • %2$d%%</string>
+</resources>

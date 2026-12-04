@@ -1,0 +1,131 @@
+<resources>
+    <string name="app_name">Katalis DM</string>
+    <string name="app_title_full">Katalis Download Manager</string>
+
+    <!-- Status Tabs -->
+    <string name="tab_all">All</string>
+    <string name="tab_active">Active</string>
+    <string name="tab_completed">Completed</string>
+    <string name="tab_failed">Failed</string>
+
+    <!-- Category Filters -->
+    <string name="category_all">All Files</string>
+    <string name="category_video">Video</string>
+    <string name="category_music">Music</string>
+    <string name="category_documents">Documents</string>
+    <string name="category_images">Images</string>
+    <string name="category_apk">APK</string>
+    <string name="category_archive">Archives</string>
+    <string name="category_other">Other</string>
+
+    <!-- Toolbar Actions -->
+    <string name="action_add_url">Add URL</string>
+    <string name="action_pause_all">Pause All</string>
+    <string name="action_resume_all">Resume All</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_search">Search</string>
+    <string name="action_sort">Sort</string>
+    <string name="action_settings">Preferences</string>
+    <string name="action_close_search">Close search</string>
+    <string name="action_clear_search">Clear search</string>
+    <string name="search_placeholder">Search file name or URL…</string>
+
+    <!-- Item Actions -->
+    <string name="action_pause">Pause</string>
+    <string name="action_resume">Resume</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_open">Open</string>
+    <string name="action_share">Share</string>
+    <string name="action_copy_url">Copy URL</string>
+    <string name="action_delete_item">Delete item</string>
+    <string name="action_select">Select</string>
+    <string name="action_select_all">Select all</string>
+    <string name="action_clear_selection">Clear selection</string>
+    <string name="selected_count">%1$d selected</string>
+
+    <!-- Sort Options -->
+    <string name="sort_title">Sort Downloads</string>
+    <string name="sort_newest">Newest first</string>
+    <string name="sort_oldest">Oldest first</string>
+    <string name="sort_name_asc">Name (A–Z)</string>
+    <string name="sort_name_desc">Name (Z–A)</string>
+    <string name="sort_size_desc">Largest size</string>
+    <string name="sort_size_asc">Smallest size</string>
+    <string name="sort_progress_desc">Highest progress</string>
+
+    <!-- Download Statuses & Telemetry -->
+    <string name="status_queued">Queued</string>
+    <string name="status_connecting">Connecting…</string>
+    <string name="status_downloading">Downloading</string>
+    <string name="status_paused">Paused</string>
+    <string name="status_retrying">Retrying (%1$d/%2$d)…</string>
+    <string name="status_saving">Saving to Downloads…</string>
+    <string name="status_completed">Completed</string>
+    <string name="status_failed">Failed</string>
+    <string name="eta_remaining">%1$s left</string>
+    <string name="eta_unknown">Calculating…</string>
+    <string name="size_unknown">Unknown size</string>
+    <string name="range_supported">Resumable</string>
+    <string name="range_unsupported">No resume</string>
+    <string name="engine_http">HTTP</string>
+
+    <!-- Add URL & Confirmation Dialogs -->
+    <string name="dialog_add_url_title">New Download</string>
+    <string name="dialog_confirm_title">Confirm Download</string>
+    <string name="dialog_confirm_subtitle">Review link details before starting the download.</string>
+    <string name="dialog_source_share">Received from Share menu</string>
+    <string name="dialog_source_deeplink">Received from katalisdm:// link</string>
+    <string name="label_url">Download URL</string>
+    <string name="placeholder_url">https://example.com/file.zip</string>
+    <string name="label_filename">File name</string>
+    <string name="hint_filename_auto">Auto-detected from URL</string>
+    <string name="label_detected_category">Category</string>
+    <string name="label_engine">Engine</string>
+    <string name="btn_continue">Review &amp; Confirm</string>
+    <string name="btn_download_now">Start Download</string>
+    <string name="btn_cancel">Cancel</string>
+    <string name="btn_paste">Paste</string>
+    <string name="error_invalid_url">Enter a valid http:// or https:// URL</string>
+    <string name="error_unsupported_scheme">Unsupported link scheme. HTTP/HTTPS is currently active.</string>
+
+    <!-- Delete Dialogs -->
+    <string name="dialog_delete_title">Delete Downloads</string>
+    <string name="dialog_delete_single_message">Remove \"%1$s\" from the list? Incomplete temp files will be cleaned up.</string>
+    <string name="dialog_delete_multiple_message">Remove %1$d selected items from the list?</string>
+    <string name="dialog_delete_menu_completed">Clear completed items</string>
+    <string name="dialog_delete_menu_failed">Clear failed items</string>
+    <string name="dialog_delete_menu_all">Clear all items</string>
+    <string name="dialog_delete_menu_selected">Delete selected (%1$d)</string>
+    <string name="btn_confirm_delete">Delete</string>
+
+    <!-- Preferences Sheet -->
+    <string name="prefs_title">Preferences</string>
+    <string name="prefs_theme_label">Appearance</string>
+    <string name="prefs_theme_system">System</string>
+    <string name="prefs_theme_light">Light</string>
+    <string name="prefs_theme_dark">Dark</string>
+    <string name="prefs_language_label">Language</string>
+    <string name="prefs_language_system">System</string>
+    <string name="prefs_language_id">Bahasa Indonesia</string>
+    <string name="prefs_language_en">English</string>
+    <string name="prefs_privacy_note">Offline-first, zero tracking, zero ads, zero login. Files are saved to public Downloads via MediaStore.</string>
+
+    <!-- Empty States & Messages -->
+    <string name="empty_all_title">No downloads yet</string>
+    <string name="empty_all_subtitle">Tap Add URL or share any link to Katalis to start a resumable download.</string>
+    <string name="empty_filtered_title">Nothing matches this filter</string>
+    <string name="empty_filtered_subtitle">Try switching tabs, clearing category filters, or adjusting your search query.</string>
+    <string name="empty_illustration_desc">Download manager illustration</string>
+    <string name="msg_url_copied">URL copied to clipboard</string>
+    <string name="msg_cannot_open_file">No app found to open this file</string>
+    <string name="msg_paused_all">Paused active downloads</string>
+    <string name="msg_resumed_all">Resumed paused downloads</string>
+    <string name="msg_deleted_count">Removed %1$d item(s)</string>
+    <string name="msg_restart_no_range">Server does not support HTTP Range; restarting from 0%</string>
+
+    <!-- Notifications -->
+    <string name="notif_channel_name">Active Downloads</string>
+    <string name="notif_channel_desc">Shows progress for active Katalis downloads</string>
+    <string name="notif_downloading_title">Downloading %1$d file(s)</string>
+    <string name="notif_downloading_single">%1$s • %2$d%%</string>
+</resources>
