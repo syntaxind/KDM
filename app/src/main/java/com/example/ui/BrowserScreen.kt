@@ -1,0 +1,164 @@
+package com.example.ui
+
+import android.annotation.SuppressLint
+import android.graphics.Bitmap
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.example.R
+import com.example.util.BrowserRules
+
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+fun BrowserScreen(
+  onDownload: (String) -> Unit,
+  onClose: () -> Unit,
+) {
+  var address by rememberSaveable { mutableStateOf("") }
+  var currentUrl by rememberSaveable { mutableStateOf("") }
+  var videoUrl by remember { mutableStateOf<String?>(null) }
+  var loading by remember { mutableStateOf(false) }
+  var webView by remember { mutableStateOf<WebView?>(null) }
+  val focus = LocalFocusManager.current
+  val context = LocalContext.current
+  val blockedMessage = stringResource(R.string.browser_blocked)
+  val unsupportedMessage = stringResource(R.string.browser_unsupported)
+
+  fun toast(message: String) = Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+
+  fun requestDownload(url: String, pageUrl: String?) {
+    when {
+      BrowserRules.isBlocked(url) || BrowserRules.isBlocked(pageUrl) -> toast(blockedMessage)
+      !url.startsWith("http://", true) && !url.startsWith("https://", true) -> toast(unsupportedMessage)
+      else -> onDownload(url)
+    }
+  }
+
+  BackHandler {
+    val view = webView
+    if (view != null && view.canGoBack()) view.goBack() else onClose()
+  }
+
+  Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Column(modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) {
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onClose) {
+          Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.browser_close))
+        }
+        OutlinedTextField(
+          value = address,
+          onValueChange = { address = it },
+          placeholder = { Text(stringResource(R.string.browser_address_hint)) },
+          singleLine = true,
+          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
+          keyboardActions = KeyboardActions(
+            onGo = {
+              if (address.isNotBlank()) {
+                focus.clearFocus()
+                webView?.loadUrl(BrowserRules.toAddress(address))
+              }
+            }
+          ),
+          modifier = Modifier.weight(1f).padding(end = 8.dp),
+        )
+      }
+      if (loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+
+      AndroidView(
+        modifier = Modifier.weight(1f).fillMaxWidth(),
+        factory = { viewContext ->
+          WebView(viewContext).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            webViewClient = object : WebViewClient() {
+              // Stay inside web pages; ignore app links such as intent:// or market://.
+              override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                val scheme = request.url.scheme?.lowercase()
+                return scheme != "http" && scheme != "https"
+              }
+
+              override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+                loading = true
+                videoUrl = null
+                currentUrl = url
+                address = url
+              }
+
+              override fun onPageFinished(view: WebView, url: String) {
+                loading = false
+              }
+
+              // Runs on a background thread, so hand the result back to the UI thread.
+              override fun shouldInterceptRequest(
+                view: WebView,
+                request: WebResourceRequest,
+              ): WebResourceResponse? {
+                val url = request.url.toString()
+                if (BrowserRules.isDirectVideo(url)) {
+                  view.post { if (!BrowserRules.isBlocked(view.url)) videoUrl = url }
+                }
+                return null
+              }
+            }
+            setDownloadListener { url, _, _, _, _ -> requestDownload(url, this.url) }
+            if (currentUrl.isNotBlank()) loadUrl(currentUrl)
+            webView = this
+          }
+        },
+        onRelease = {
+          webView = null
+          it.destroy()
+        },
+      )
+
+      videoUrl?.let { url ->
+        Button(
+          onClick = { requestDownload(url, currentUrl) },
+          modifier = Modifier.fillMaxWidth().padding(12.dp),
+        ) {
+          Text(stringResource(R.string.browser_download_video))
+        }
+      }
+    }
+  }
+}

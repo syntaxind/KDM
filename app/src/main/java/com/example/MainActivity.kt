@@ -20,6 +20,9 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalConfiguration
@@ -28,6 +31,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.AppLanguage
 import com.example.model.DownloadTask
+import com.example.ui.BrowserScreen
 import com.example.ui.DownloadViewModel
 import com.example.ui.KatalisScreen
 import com.example.ui.UiToastEvent
@@ -68,6 +72,7 @@ class MainActivity : ComponentActivity() {
       ) {
         val snackbarHostState = remember { SnackbarHostState() }
         val scope = rememberCoroutineScope()
+        var showBrowser by rememberSaveable { mutableStateOf(false) }
 
         val notificationPermissionLauncher = rememberLauncherForActivityResult(
           contract = ActivityResultContracts.RequestPermission(),
@@ -95,6 +100,7 @@ class MainActivity : ComponentActivity() {
             onSearchQueryChange = viewModel::updateSearchQuery,
             onSortOrderChange = viewModel::setSortOrder,
             onOpenAddUrl = { viewModel.openAddUrlDialog() },
+            onOpenBrowser = { showBrowser = true },
             onDismissAddUrl = viewModel::dismissAddUrlDialog,
             onSubmitManualUrl = { url, name ->
               viewModel.submitManualUrlForConfirmation(
@@ -163,6 +169,13 @@ class MainActivity : ComponentActivity() {
             onThemeChange = viewModel::setThemeMode,
             onLanguageChange = viewModel::setLanguage,
           )
+          // Drawn over the list; the confirmation dialog still appears above it.
+          if (showBrowser) {
+            BrowserScreen(
+              onDownload = viewModel::handleDeepLink,
+              onClose = { showBrowser = false },
+            )
+          }
         }
       }
     }

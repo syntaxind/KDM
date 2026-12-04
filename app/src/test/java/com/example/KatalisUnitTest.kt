@@ -5,6 +5,7 @@ import com.example.download.HttpDownloadEngine
 import com.example.model.CategoryDetector
 import com.example.model.DownloadCategory
 import com.example.model.LinkSource
+import com.example.util.BrowserRules
 import com.example.util.Formatters
 import com.example.util.LinkParser
 import org.junit.Assert.assertEquals
@@ -91,6 +92,18 @@ class KatalisUnitTest {
     assertEquals("Liburan.pdf", CategoryDetector.ensureExtension("Liburan", null, "https://example.com/get.php", "pdf"))
     assertEquals("film.avi", CategoryDetector.ensureExtension("film.avi", "a.mkv", url, null))
     assertEquals("data", CategoryDetector.ensureExtension("data", null, "https://example.com", null))
+  }
+
+  @Test
+  fun `browser rules detect direct videos and skip blocked services`() {
+    assertTrue(BrowserRules.isDirectVideo("https://cdn.example.com/a/movie.MP4?token=1"))
+    assertFalse(BrowserRules.isDirectVideo("https://cdn.example.com/live/index.m3u8"))
+    assertFalse(BrowserRules.isDirectVideo("https://example.mov"))
+    assertFalse(BrowserRules.isDirectVideo("https://r1.googlevideo.com/clip.mp4"))
+    assertTrue(BrowserRules.isBlocked("https://m.youtube.com/watch?v=x"))
+    assertFalse(BrowserRules.isBlocked("https://notyoutube.com/"))
+    assertEquals("https://archive.org", BrowserRules.toAddress("archive.org"))
+    assertEquals("https://duckduckgo.com/?q=film+pendek", BrowserRules.toAddress("film pendek"))
   }
 
   @Test
