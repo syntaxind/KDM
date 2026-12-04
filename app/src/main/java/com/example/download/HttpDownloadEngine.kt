@@ -10,8 +10,12 @@ import java.net.URLDecoder
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
 import okhttp3.Callback
@@ -76,6 +80,8 @@ class HttpDownloadEngine(
           retryCount = attempt,
         )
       } catch (e: Exception) {
+        // A cancelled call surfaces as IOException; do not treat it as a network error.
+        coroutineContext.ensureActive()
         if (attempt >= maxRetries) {
           return DownloadEngineResult.Failure(
             message = e.message?.take(160) ?: "Network error",
@@ -113,6 +119,31 @@ class HttpDownloadEngine(
     }
 
     val call = okHttpClient.newCall(requestBuilder.build())
+    return coroutineScope {
+      // Cancels the socket as soon as the download is cancelled, unblocking input.read().
+      val canceller = launch(Dispatchers.Unconfined) {
+        try {
+          awaitCancellation()
+        } finally {
+          call.cancel()
+        }
+      }
+      try {
+        readResponse(call, task, stagingFile, resumeOffset, knownETag, listener)
+      } finally {
+        canceller.cancel()
+      }
+    }
+  }
+
+  private suspend fun readResponse(
+    call: Call,
+    task: DownloadTask,
+    stagingFile: File,
+    resumeOffset: Long,
+    knownETag: String?,
+    listener: DownloadEngineListener,
+  ): AttemptOutcome {
     val response = call.awaitResponse()
 
     response.use { res ->

@@ -53,6 +53,13 @@ class DownloadForegroundService : Service() {
     return START_STICKY
   }
 
+  // Android 15+ limits dataSync services to 6 hours per day; stopping late crashes the app.
+  override fun onTimeout(startId: Int, fgsType: Int) {
+    (application as KatalisApp).coordinator.pauseAll()
+    stopForegroundCompat()
+    stopSelf()
+  }
+
   private fun observeDownloads() {
     if (observerJob != null) return
     val repository = (application as KatalisApp).repository
