@@ -13,15 +13,22 @@ import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 
 sealed interface CoordinatorEvent {
   data object RestartedWithoutRange : CoordinatorEvent
@@ -42,9 +49,19 @@ class DownloadManagerCoordinator(
   private val _events = MutableSharedFlow<CoordinatorEvent>(extraBufferCapacity = 8)
   val events: SharedFlow<CoordinatorEvent> = _events.asSharedFlow()
 
+  private val commandMutex = Mutex()
+
   init {
-    scope.launch {
-      recoverStaleActiveDownloads()
+    command { recoverStaleActiveDownloads() }
+  }
+
+  /**
+   * Runs control actions one at a time, in the order they were requested, so that a new
+   * writer never touches a staging file before the previous one has fully stopped.
+   */
+  private fun command(block: suspend () -> Unit) {
+    scope.launch(start = CoroutineStart.UNDISPATCHED) {
+      commandMutex.withLock { withContext(Dispatchers.IO) { block() } }
     }
   }
 
@@ -77,7 +94,7 @@ class DownloadManagerCoordinator(
   }
 
   fun enqueueAndStart(request: PendingDownloadRequest) {
-    scope.launch {
+    command {
       val safeName = CategoryDetector.sanitizeFileName(request.suggestedFileName)
         .ifBlank { CategoryDetector.inferFileNameFromUrl(request.url) }
       val mimeType = CategoryDetector.guessMimeType(safeName)
@@ -102,33 +119,38 @@ class DownloadManagerCoordinator(
   }
 
   fun pause(id: Long) {
-    scope.launch {
-      activeJobs.remove(id)?.cancel()
-      repository.clearLiveSpeed(id)
-      val task = repository.getById(id) ?: return@launch
-      if (task.status == DownloadStatus.COMPLETED) return@launch
-      val stagingLen = task.tempFilePath.takeIf { it.isNotBlank() }?.let { path ->
-        File(path).takeIf { it.exists() }?.length()
-      } ?: task.downloadedBytes
-      repository.updateProgress(
-        id = id,
-        status = DownloadStatus.PAUSED,
-        downloadedBytes = stagingLen,
-        totalBytes = task.totalBytes,
-        supportsRange = task.supportsRange,
-        eTag = task.eTag,
-        retryCount = 0,
-        errorMessage = null,
-      )
+    command {
+      pauseLocked(id)
       syncForegroundService()
     }
   }
 
+  private suspend fun pauseLocked(id: Long) {
+    activeJobs.remove(id)?.cancelAndJoin()
+    repository.clearLiveSpeed(id)
+    // Read after the job has stopped: it may have completed or failed in the meantime.
+    val task = repository.getById(id) ?: return
+    if (task.status == DownloadStatus.COMPLETED || task.status == DownloadStatus.FAILED) return
+    val stagingLen = task.tempFilePath.takeIf { it.isNotBlank() }?.let { path ->
+      File(path).takeIf { it.exists() }?.length()
+    } ?: task.downloadedBytes
+    repository.updateProgress(
+      id = id,
+      status = DownloadStatus.PAUSED,
+      downloadedBytes = stagingLen,
+      totalBytes = task.totalBytes,
+      supportsRange = task.supportsRange,
+      eTag = task.eTag,
+      retryCount = 0,
+      errorMessage = null,
+    )
+  }
+
   fun resume(id: Long) {
-    scope.launch {
-      if (activeJobs.containsKey(id)) return@launch
-      val task = repository.getById(id) ?: return@launch
-      if (task.status == DownloadStatus.COMPLETED) return@launch
+    command {
+      if (activeJobs.containsKey(id)) return@command
+      val task = repository.getById(id) ?: return@command
+      if (task.status == DownloadStatus.COMPLETED) return@command
       val updated = task.copy(status = DownloadStatus.QUEUED, errorMessage = null)
       repository.updateStatus(id, DownloadStatus.QUEUED, null)
       launchTask(updated)
@@ -136,9 +158,9 @@ class DownloadManagerCoordinator(
   }
 
   fun retry(id: Long) {
-    scope.launch {
-      activeJobs.remove(id)?.cancel()
-      val task = repository.getById(id) ?: return@launch
+    command {
+      activeJobs.remove(id)?.cancelAndJoin()
+      val task = repository.getById(id) ?: return@command
       repository.updateProgress(
         id = id,
         status = DownloadStatus.QUEUED,
@@ -154,7 +176,7 @@ class DownloadManagerCoordinator(
   }
 
   fun pauseAll() {
-    scope.launch {
+    command {
       val running = repository.getByStatuses(
         listOf(
           DownloadStatus.QUEUED,
@@ -163,29 +185,15 @@ class DownloadManagerCoordinator(
           DownloadStatus.RETRYING,
         )
       )
-      running.forEach { task ->
-        activeJobs.remove(task.id)?.cancel()
-        repository.clearLiveSpeed(task.id)
-        val stagingLen = task.tempFilePath.takeIf { it.isNotBlank() }?.let { path ->
-          File(path).takeIf { it.exists() }?.length()
-        } ?: task.downloadedBytes
-        repository.updateProgress(
-          id = task.id,
-          status = DownloadStatus.PAUSED,
-          downloadedBytes = stagingLen,
-          totalBytes = task.totalBytes,
-          supportsRange = task.supportsRange,
-          eTag = task.eTag,
-          retryCount = 0,
-          errorMessage = null,
-        )
-      }
+      // Cancel everything first so a freed slot cannot start another queued download.
+      running.forEach { activeJobs[it.id]?.cancel() }
+      running.forEach { pauseLocked(it.id) }
       syncForegroundService()
     }
   }
 
   fun resumeAll() {
-    scope.launch {
+    command {
       val paused = repository.getByStatuses(listOf(DownloadStatus.PAUSED))
       paused.forEach { task ->
         if (!activeJobs.containsKey(task.id)) {
@@ -198,9 +206,9 @@ class DownloadManagerCoordinator(
 
   fun deleteTasks(ids: List<Long>) {
     if (ids.isEmpty()) return
-    scope.launch {
+    command {
       ids.forEach { id ->
-        activeJobs.remove(id)?.cancel()
+        activeJobs.remove(id)?.cancelAndJoin()
         val task = repository.getById(id)
         task?.tempFilePath?.takeIf { it.isNotBlank() }?.let { File(it).delete() }
       }
@@ -210,10 +218,10 @@ class DownloadManagerCoordinator(
   }
 
   fun deleteByStatus(status: DownloadStatus) {
-    scope.launch {
+    command {
       val items = repository.getByStatuses(listOf(status))
       items.forEach { task ->
-        activeJobs.remove(task.id)?.cancel()
+        activeJobs.remove(task.id)?.cancelAndJoin()
         task.tempFilePath.takeIf { it.isNotBlank() }?.let { File(it).delete() }
       }
       repository.deleteByStatus(status)
@@ -222,8 +230,10 @@ class DownloadManagerCoordinator(
   }
 
   fun deleteAll() {
-    scope.launch {
-      activeJobs.values.forEach { it.cancel() }
+    command {
+      val jobs = activeJobs.values.toList()
+      jobs.forEach { it.cancel() }
+      jobs.joinAll()
       activeJobs.clear()
       stagingDir.listFiles()?.forEach { it.delete() }
       repository.deleteAll()
@@ -359,21 +369,24 @@ class DownloadManagerCoordinator(
     try {
       when (val result = engine.run(initialTask, stagingFile, listener)) {
         is DownloadEngineResult.Success -> {
-          repository.clearLiveSpeed(initialTask.id)
-          repository.updateStatus(initialTask.id, DownloadStatus.SAVING)
-          val finalMime = result.mimeType?.takeIf { it.isNotBlank() } ?: latestMimeType
-          val savedUri = fileSaver.saveToDownloads(
-            stagingFile = stagingFile,
-            fileName = latestFileName,
-            mimeType = finalMime,
-          )
-          val finalSize = if (result.totalBytes > 0L) result.totalBytes else result.finalBytes
-          repository.markCompleted(
-            id = initialTask.id,
-            mediaStoreUri = savedUri.toString(),
-            downloadedBytes = result.finalBytes,
-            totalBytes = finalSize,
-          )
+          // Not cancellable: stopping halfway would lose track of the saved file.
+          withContext(NonCancellable) {
+            repository.clearLiveSpeed(initialTask.id)
+            repository.updateStatus(initialTask.id, DownloadStatus.SAVING)
+            val finalMime = result.mimeType?.takeIf { it.isNotBlank() } ?: latestMimeType
+            val savedUri = fileSaver.saveToDownloads(
+              stagingFile = stagingFile,
+              fileName = latestFileName,
+              mimeType = finalMime,
+            )
+            val finalSize = if (result.totalBytes > 0L) result.totalBytes else result.finalBytes
+            repository.markCompleted(
+              id = initialTask.id,
+              mediaStoreUri = savedUri.toString(),
+              downloadedBytes = result.finalBytes,
+              totalBytes = finalSize,
+            )
+          }
         }
 
         is DownloadEngineResult.Failure -> {
