@@ -84,6 +84,16 @@ class KatalisUnitTest {
   }
 
   @Test
+  fun `missing extension is restored without renaming`() {
+    val url = "https://example.com/files/clip.mp4?token=a.b"
+    assertEquals("Liburan.mp4", CategoryDetector.ensureExtension("Liburan", null, url, null))
+    assertEquals("Liburan.mkv", CategoryDetector.ensureExtension("Liburan", "a.mkv", url, null))
+    assertEquals("Liburan.pdf", CategoryDetector.ensureExtension("Liburan", null, "https://example.com/get.php", "pdf"))
+    assertEquals("film.avi", CategoryDetector.ensureExtension("film.avi", "a.mkv", url, null))
+    assertEquals("data", CategoryDetector.ensureExtension("data", null, "https://example.com", null))
+  }
+
+  @Test
   fun `formatters format bytes and duration`() {
     assertEquals("512 B", Formatters.formatBytes(512))
     assertEquals("2.0 KB", Formatters.formatBytes(2048))

@@ -65,7 +65,7 @@
     <string name="eta_remaining">Sisa %1$s</string>
     <string name="eta_unknown">Menghitung…</string>
     <string name="size_unknown">Ukuran tidak diketahui</string>
-    <string name="range_supported">Dapat dijeda</string>
+    <string name="range_supported">Bisa dilanjutkan</string>
     <string name="range_unsupported">Tanpa jeda</string>
     <string name="engine_http">HTTP</string>
 

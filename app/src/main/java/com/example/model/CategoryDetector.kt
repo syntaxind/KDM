@@ -13,6 +13,8 @@ object CategoryDetector {
   private val apkExtensions = setOf("apk", "apks", "xapk", "aab")
   private val archiveExtensions = setOf("zip", "rar", "7z", "tar", "gz", "bz2", "xz", "iso", "tgz")
 
+  private val webPageExtensions = setOf("php", "asp", "aspx", "jsp", "cgi", "html", "htm")
+
   fun detect(fileName: String, mimeType: String? = null): DownloadCategory {
     val ext = extractExtension(fileName)
     if (ext.isNotEmpty()) {
@@ -53,6 +55,21 @@ object CategoryDetector {
     val dot = clean.lastIndexOf('.')
     if (dot <= 0 || dot >= clean.length - 1) return ""
     return clean.substring(dot + 1).lowercase(Locale.ROOT)
+  }
+
+  /**
+   * Keeps [fileName] and appends an extension when it has none, taken from the server's
+   * file name, then the URL, then the MIME type. Returns it unchanged if none is known.
+   */
+  fun ensureExtension(fileName: String, serverName: String?, url: String, mimeExtension: String?): String {
+    if (extractExtension(fileName).isNotEmpty()) return fileName
+    val fromUrl = extractExtension(url.substringBefore('?').substringBefore('#').substringAfter("://").substringAfter('/', ""))
+      .takeIf { it !in webPageExtensions }
+    val extension = extractExtension(serverName.orEmpty()).ifEmpty { fromUrl.orEmpty() }
+      .ifEmpty { mimeExtension.orEmpty() }
+    // Only plain alphanumeric extensions: a URL segment must never inject other characters.
+    if (!extension.matches(Regex("[a-z0-9]{1,10}"))) return fileName
+    return "$fileName.$extension"
   }
 
   fun guessMimeType(fileName: String): String {
