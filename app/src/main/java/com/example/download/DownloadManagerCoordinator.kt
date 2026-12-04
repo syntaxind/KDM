@@ -2,6 +2,7 @@ package com.example.download
 
 import android.content.Context
 import android.content.Intent
+import android.webkit.MimeTypeMap
 import androidx.core.content.ContextCompat
 import com.example.data.DownloadRepository
 import com.example.model.CategoryDetector
@@ -292,9 +293,18 @@ class DownloadManagerCoordinator(
       ) {
         val currentExt = CategoryDetector.extractExtension(latestFileName)
         val serverName = suggestedFileName?.takeIf { it.isNotBlank() }
+        // Prefer the server's name unless the user typed their own.
+        val isAutomaticName = latestFileName == CategoryDetector.inferFileNameFromUrl(initialTask.url)
         val resolvedName = when {
-          serverName != null && currentExt.isEmpty() -> serverName
-          else -> latestFileName
+          serverName != null && currentExt.isEmpty() && isAutomaticName -> serverName
+          else -> CategoryDetector.ensureExtension(
+            fileName = latestFileName,
+            serverName = serverName,
+            url = initialTask.url,
+            mimeExtension = mimeType
+              ?.takeIf { it != "application/octet-stream" && it != "text/html" }
+              ?.let { MimeTypeMap.getSingleton().getExtensionFromMimeType(it) },
+          )
         }
         val resolvedMime = mimeType?.takeIf { it.isNotBlank() && it != "application/octet-stream" }
           ?: CategoryDetector.guessMimeType(resolvedName)

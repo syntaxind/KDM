@@ -38,6 +38,15 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
 
+            <!-- Receive downloads handed over by a browser (e.g. Firefox "Manage downloads with another app") -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+
             <!-- Receive katalisdm:// deep links -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

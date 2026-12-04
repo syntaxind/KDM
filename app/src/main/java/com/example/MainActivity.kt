@@ -187,7 +187,8 @@ class MainActivity : ComponentActivity() {
 
       Intent.ACTION_VIEW -> {
         val dataUri = intent.data ?: return
-        if (dataUri.scheme.equals("katalisdm", ignoreCase = true)) {
+        val scheme = dataUri.scheme?.lowercase(Locale.ROOT)
+        if (scheme == "katalisdm" || scheme == "http" || scheme == "https") {
           viewModel.handleDeepLink(dataUri.toString())
         }
       }
