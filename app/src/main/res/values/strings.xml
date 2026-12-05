@@ -144,4 +144,6 @@
     <string name="browser_reload">Reload</string>
     <string name="browser_home">Home</string>
     <string name="prefs_connections_label">Connections per download</string>
+    <string name="action_watch">Watch</string>
+    <string name="player_error">Cannot play this video yet</string>
 </resources>

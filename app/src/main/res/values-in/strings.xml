@@ -144,4 +144,6 @@
     <string name="browser_reload">Muat ulang</string>
     <string name="browser_home">Beranda</string>
     <string name="prefs_connections_label">Koneksi per unduhan</string>
+    <string name="action_watch">Tonton</string>
+    <string name="player_error">Video ini belum bisa diputar</string>
 </resources>

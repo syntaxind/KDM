@@ -2,7 +2,9 @@ package com.example
 
 import com.example.download.DownloadEngineListener
 import com.example.download.DownloadEngineResult
+import com.example.download.GrowingFile
 import com.example.download.HttpDownloadEngine
+import com.example.download.PlaybackPriority
 import com.example.download.SegmentStore
 import com.example.model.DownloadCategory
 import com.example.model.DownloadStatus
@@ -41,7 +43,7 @@ class SegmentedDownloadTest {
   private var slow = false
   private val partRequests = AtomicInteger()
 
-  private val engine = HttpDownloadEngine(minSegmentedBytes = 1_000L, connections = { 4 })
+  private val engine = HttpDownloadEngine(minSegmentedBytes = 1_000L, connections = { 4 }, pieceBytes = 50_000L)
 
   private val listener = object : DownloadEngineListener {
     override suspend fun onMetadataDetected(
@@ -120,7 +122,7 @@ class SegmentedDownloadTest {
 
   @Test fun `splits a file and joins it byte for byte`() {
     download(task(), folder.newFile())
-    assertEquals(4, partRequests.get())
+    assertEquals(8, partRequests.get())
   }
 
   @Test fun `resumes after pause with identical content`() {
@@ -128,6 +130,41 @@ class SegmentedDownloadTest {
     val file = folder.newFile()
     pauseMidway(task, file)
     download(task, file)
+  }
+
+  @Test fun `reader only exposes bytes that match the source`() {
+    val task = task()
+    val file = folder.newFile()
+    pauseMidway(task, file)
+    GrowingFile(file).use { reader ->
+      var checked = 0
+      for (position in 0 until content.size step 10_000) {
+        val length = minOf(reader.availableFrom(position.toLong()), 1_000L).toInt()
+        if (length == 0) continue
+        val buffer = ByteArray(length)
+        val read = reader.read(position.toLong(), buffer, 0, length)
+        assertArrayEquals(content.copyOfRange(position, position + read), buffer.copyOf(read))
+        checked++
+      }
+      assertTrue(checked > 0)
+      download(task, file)
+      assertEquals(content.size.toLong(), reader.availableFrom(0L))
+    }
+  }
+
+  @Test fun `fetches the part the player asks for first`() = runBlocking {
+    val task = task()
+    val file = folder.newFile()
+    PlaybackPriority.set(file, 300_000L)
+    slow = true
+    val job = launch(Dispatchers.IO) { engine.run(task, file, listener) }
+    delay(400)
+    job.cancelAndJoin()
+    PlaybackPriority.clear(file)
+    GrowingFile(file).use {
+      assertTrue(it.availableFrom(300_000L) > 0L)
+      assertEquals(0L, it.availableFrom(0L))
+    }
   }
 
   @Test fun `restarts when the file changed while paused`() {

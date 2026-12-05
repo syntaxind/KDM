@@ -1,5 +1,9 @@
 package com.example.ui.components
 
+import com.example.model.DownloadCategory
+import com.example.PlayerActivity
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -328,6 +332,23 @@ fun DownloadItemCard(
               )
             }
           }
+        }
+      }
+
+      val canWatch = task.category == DownloadCategory.VIDEO &&
+        task.status != DownloadStatus.COMPLETED && task.status != DownloadStatus.SAVING &&
+        task.totalBytes > 0L && task.downloadedBytes > 0L && task.tempFilePath.isNotBlank()
+      if (canWatch && !inSelectionMode) {
+        val context = LocalContext.current
+        FilledTonalButton(
+          onClick = {
+            context.startActivity(PlayerActivity.intent(context, task.tempFilePath, task.totalBytes))
+          },
+          modifier = Modifier.testTag("watch_button_${task.id}"),
+        ) {
+          Icon(Icons.Rounded.PlayArrow, contentDescription = null)
+          Spacer(modifier = Modifier.width(6.dp))
+          Text(stringResource(R.string.action_watch))
         }
       }
 

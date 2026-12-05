@@ -6,8 +6,6 @@ import com.example.model.DownloadTask
 import java.io.File
 import okhttp3.Protocol
 import okhttp3.Dispatcher
-import kotlinx.coroutines.sync.withPermit
-import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.joinAll
 import java.util.concurrent.atomic.AtomicLongArray
 import java.io.RandomAccessFile
@@ -37,6 +35,7 @@ class HttpDownloadEngine(
   private val okHttpClient: OkHttpClient = defaultClient(),
   private val minSegmentedBytes: Long = MIN_SEGMENTED_BYTES,
   private val connections: suspend () -> Int = { DEFAULT_CONNECTIONS },
+  private val pieceBytes: Long = PIECE_BYTES,
 ) : DownloadEngine {
 
   // HTTP/2 would share one TCP connection, so segments are forced onto separate ones.
@@ -65,6 +64,7 @@ class HttpDownloadEngine(
     val maxRetries = task.maxRetries
     var currentETag = task.eTag
     var allowSegments = true
+    var bytesAtLastFailure = SegmentStore.downloadedBytes(stagingFile)
 
     while (true) {
       coroutineContext.ensureActive()
@@ -108,8 +108,9 @@ class HttpDownloadEngine(
           retryCount = attempt,
         )
       } catch (e: Exception) {
-        // A cancelled call surfaces as IOException; do not treat it as a network error.
-        coroutineContext.ensureActive()
+        val bytesNow = SegmentStore.downloadedBytes(stagingFile)
+        if (bytesNow >= bytesAtLastFailure + pieceBytes) attempt = 0
+        bytesAtLastFailure = bytesNow
         if (attempt >= maxRetries) {
           return DownloadEngineResult.Failure(
             message = e.message?.take(160) ?: "Network error",
@@ -170,7 +171,7 @@ class HttpDownloadEngine(
           mimeType = mimeType,
           detectedCategory = CategoryDetector.detect(serverFileName ?: task.fileName, mimeType),
         )
-        newPlan(total, validator, limit)
+        newPlan(total, validator)
       }
     }
 
@@ -215,15 +216,24 @@ class HttpDownloadEngine(
             report(speed)
           }
         }
-        val slots = Semaphore(limit)
-        plan.segments.indices
-          .filter { done.get(it) < plan.segments[it].length }
-          .map { i ->
-            launch(Dispatchers.IO) {
-              slots.withPermit { downloadSegment(task, stagingFile, plan, i, done) }
+        val claimed = mutableSetOf<Int>()
+        // The first unfinished piece at or after the player position, otherwise the first one.
+        fun nextPiece(): Int? = synchronized(claimed) {
+          val position = PlaybackPriority.get(stagingFile)
+          val open = plan.segments.indices.filter {
+            it !in claimed && done.get(it) < plan.segments[it].length
+          }
+          (open.firstOrNull { plan.segments[it].end >= position } ?: open.firstOrNull())
+            ?.also { claimed.add(it) }
+        }
+        List(limit) {
+          launch(Dispatchers.IO) {
+            while (true) {
+              val index = nextPiece() ?: break
+              downloadSegment(task, stagingFile, plan, index, done)
             }
           }
-          .joinAll()
+        }.joinAll()
         reporter.cancel()
       }
     } finally {
@@ -310,10 +320,11 @@ class HttpDownloadEngine(
     .url(task.url)
     .header("User-Agent", USER_AGENT)
 
-  private fun newPlan(total: Long, validator: String, count: Int): SegmentPlan {
-    val size = total / count
-    val segments = (0 until count).map { i ->
-      Segment(start = i * size, end = if (i == count - 1) total - 1 else (i + 1) * size - 1, done = 0L)
+  /** Many small pieces, taken from the front, so a video can be played while downloading. */
+  private fun newPlan(total: Long, validator: String): SegmentPlan {
+    val size = maxOf(pieceBytes, total / MAX_PIECES + 1)
+    val segments = (0L until total step size).map { start ->
+      Segment(start = start, end = minOf(start + size, total) - 1, done = 0L)
     }
     return SegmentPlan(total, validator, segments)
   }
@@ -524,6 +535,8 @@ class HttpDownloadEngine(
     const val ENGINE_ID = "HTTP"
     const val DEFAULT_CONNECTIONS = 4
     const val MAX_CONNECTIONS = 8
+    private const val PIECE_BYTES = 1L * 1024 * 1024
+    private const val MAX_PIECES = 2000
     private const val MIN_SEGMENTED_BYTES = 4L * 1024 * 1024
     private const val USER_AGENT = "KatalisDownloadManager/1.0 (Android)"
     private const val PROGRESS_INTERVAL_NS = 250_000_000L

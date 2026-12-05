@@ -10,6 +10,7 @@ Pengelola unduhan open source untuk Android. Tanpa akun dan tanpa iklan.
 
 - Unduhan HTTP/HTTPS dengan jeda, lanjut, dan coba ulang otomatis
 - Hingga 8 koneksi per file jika server mendukung (bawaan 4)
+- Tonton video selagi masih diunduh
 - Tab Semua, Aktif, Selesai, Gagal, serta kategori otomatis
 - Browser bawaan yang menangkap tautan unduhan dan video langsung (MP4, WebM, MKV, dan sejenisnya)
 - Terima tautan lewat menu Bagikan, skema `katalisdm://`, atau Firefox Android

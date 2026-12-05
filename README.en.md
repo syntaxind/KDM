@@ -10,6 +10,7 @@ An open source download manager for Android. No account, no ads.
 
 - HTTP/HTTPS downloads with pause, resume and automatic retry
 - Up to 8 connections per file when the server allows it (default 4)
+- Watch a video while it is still downloading
 - All, Active, Completed and Failed tabs, with automatic categories
 - Built-in browser that captures download links and direct video files (MP4, WebM, MKV and similar)
 - Accepts links from the Share menu, the `katalisdm://` scheme, or Firefox for Android
