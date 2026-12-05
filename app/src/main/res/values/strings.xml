@@ -136,4 +136,11 @@
     <string name="browser_unsupported">This kind of download is not supported yet</string>
     <string name="error_web_page">The server sent a web page, not a file</string>
     <string name="dialog_source_browser">From the KDM browser</string>
+    <string name="nav_downloads">Downloads</string>
+    <string name="msg_download_started">Download started</string>
+    <string name="action_view">View</string>
+    <string name="browser_back">Back</string>
+    <string name="browser_forward">Forward</string>
+    <string name="browser_reload">Reload</string>
+    <string name="browser_home">Home</string>
 </resources>

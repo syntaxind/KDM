@@ -36,7 +36,6 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
@@ -113,7 +112,6 @@ fun KatalisScreen(
   onSearchQueryChange: (String) -> Unit,
   onSortOrderChange: (com.example.model.DownloadSortOrder) -> Unit,
   onOpenAddUrl: () -> Unit,
-  onOpenBrowser: () -> Unit,
   onDismissAddUrl: () -> Unit,
   onSubmitManualUrl: (String, String) -> Unit,
   onPendingFileNameChange: (String) -> Unit,
@@ -359,30 +357,19 @@ fun KatalisScreen(
       )
     },
     floatingActionButton = {
-      Column(
-        horizontalAlignment = Alignment.End,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-      ) {
-        ExtendedFloatingActionButton(
-          onClick = onOpenBrowser,
-          icon = { Icon(imageVector = Icons.Rounded.Language, contentDescription = null) },
-          text = { Text(stringResource(R.string.action_browser)) },
-          modifier = Modifier.testTag("fab_browser"),
-        )
-        ExtendedFloatingActionButton(
-          onClick = onOpenAddUrl,
-          icon = {
-            Icon(
-              imageVector = Icons.Rounded.Add,
-              contentDescription = null,
-            )
-          },
-          text = { Text(stringResource(R.string.action_add_url)) },
-          containerColor = MaterialTheme.colorScheme.primary,
-          contentColor = MaterialTheme.colorScheme.onPrimary,
-          modifier = Modifier.testTag("fab_add_url"),
-        )
-      }
+      ExtendedFloatingActionButton(
+        onClick = onOpenAddUrl,
+        icon = {
+          Icon(
+            imageVector = Icons.Rounded.Add,
+            contentDescription = null,
+          )
+        },
+        text = { Text(stringResource(R.string.action_add_url)) },
+        containerColor = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
+        modifier = Modifier.testTag("fab_add_url"),
+      )
     },
   ) { innerPadding ->
     BoxWithConstraints(

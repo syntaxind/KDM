@@ -1,6 +1,13 @@
 package com.example.ui
 
 import android.annotation.SuppressLint
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.SideEffect
+import android.content.Context
 import android.graphics.Bitmap
 import android.view.ViewGroup
 import android.webkit.WebResourceRequest
@@ -21,7 +28,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,7 +40,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,16 +56,114 @@ import com.example.util.BrowserRules
 
 private const val START_PAGE = "https://www.google.com/"
 
-@SuppressLint("SetJavaScriptEnabled")
+/**
+ * Owns the WebView so the page, history and scroll position survive switching tabs.
+ */
+class BrowserSession(initialUrl: String = "") {
+  var currentUrl by mutableStateOf(initialUrl)
+    private set
+  var videoUrl by mutableStateOf<String?>(null)
+    private set
+  var loading by mutableStateOf(false)
+    private set
+  var canGoBack by mutableStateOf(false)
+    private set
+  var canGoForward by mutableStateOf(false)
+    private set
+
+  /** Refreshed by the screen so callbacks never hold stale state. */
+  var onDownloadRequest: (url: String, pageUrl: String?) -> Unit = { _, _ -> }
+
+  private var webView: WebView? = null
+
+  fun go(input: String) = webView?.loadUrl(BrowserRules.toAddress(input))
+  fun home() = webView?.loadUrl(START_PAGE)
+  fun reload() = webView?.reload()
+  fun back() = webView?.goBack()
+  fun forward() = webView?.goForward()
+
+  /** Stops video and scripts while the browser is not on screen. */
+  fun pause() {
+    webView?.onPause()
+  }
+
+  fun destroy() {
+    webView?.destroy()
+    webView = null
+  }
+
+  @SuppressLint("SetJavaScriptEnabled")
+  fun attach(context: Context): WebView {
+    webView?.let { existing ->
+      (existing.parent as? ViewGroup)?.removeView(existing)
+      existing.onResume()
+      return existing
+    }
+    return WebView(context).apply {
+      layoutParams = ViewGroup.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.MATCH_PARENT,
+      )
+      settings.javaScriptEnabled = true
+      settings.domStorageEnabled = true
+      settings.allowFileAccess = false
+      settings.allowContentAccess = false
+      webViewClient = object : WebViewClient() {
+        // Stay inside web pages; ignore app links such as intent:// or market://.
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+          val scheme = request.url.scheme?.lowercase()
+          return scheme != "http" && scheme != "https"
+        }
+
+        override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+          loading = true
+          videoUrl = null
+          currentUrl = url
+        }
+
+        override fun onPageFinished(view: WebView, url: String) {
+          loading = false
+        }
+
+        override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
+          currentUrl = url
+          canGoBack = view.canGoBack()
+          canGoForward = view.canGoForward()
+        }
+
+        // Runs on a background thread, so hand the result back to the UI thread.
+        override fun shouldInterceptRequest(
+          view: WebView,
+          request: WebResourceRequest,
+        ): WebResourceResponse? {
+          val url = request.url.toString()
+          if (BrowserRules.isDirectVideo(url)) {
+            view.post { if (!BrowserRules.isBlocked(view.url)) videoUrl = url }
+          }
+          return null
+        }
+      }
+      setDownloadListener { url, _, _, _, _ -> onDownloadRequest(url, this.url) }
+      loadUrl(currentUrl.ifBlank { START_PAGE })
+      webView = this
+    }
+  }
+
+  companion object {
+    // After the screen is recreated (e.g. rotation), reopen the same address.
+    val Saver = Saver<BrowserSession, String>(
+      save = { it.currentUrl },
+      restore = { BrowserSession(it) },
+    )
+  }
+}
+
 @Composable
 fun BrowserScreen(
+  session: BrowserSession,
   onDownload: (String) -> Unit,
-  onClose: () -> Unit,
+  onExit: () -> Unit,
 ) {
-  var currentUrl by rememberSaveable { mutableStateOf("") }
-  var videoUrl by remember { mutableStateOf<String?>(null) }
-  var loading by remember { mutableStateOf(false) }
-  var webView by remember { mutableStateOf<WebView?>(null) }
   val context = LocalContext.current
   val activity = LocalActivity.current
   val blockedMessage = stringResource(R.string.browser_blocked)
@@ -75,78 +178,28 @@ fun BrowserScreen(
       else -> onDownload(url)
     }
   }
+  SideEffect { session.onDownloadRequest = ::requestDownload }
 
   BackHandler {
-    val view = webView
-    if (view != null && view.canGoBack()) view.goBack() else onClose()
+    if (session.canGoBack) session.back() else onExit()
   }
 
   Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
     Column(modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) {
-      AddressBar(
-        pageUrl = currentUrl,
-        onGo = { webView?.loadUrl(BrowserRules.toAddress(it)) },
-        onClose = onClose,
-      )
-      if (loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+      AddressBar(session)
+      if (session.loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
 
       AndroidView(
         // Without clipping, a WebView can paint over the whole window, hiding the address bar.
         modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds(),
-        factory = { viewContext ->
-          // Use the Activity context: the localized context cannot host WebView popups.
-          WebView(activity ?: viewContext).apply {
-            layoutParams = ViewGroup.LayoutParams(
-              ViewGroup.LayoutParams.MATCH_PARENT,
-              ViewGroup.LayoutParams.MATCH_PARENT,
-            )
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.allowFileAccess = false
-            settings.allowContentAccess = false
-            webViewClient = object : WebViewClient() {
-              // Stay inside web pages; ignore app links such as intent:// or market://.
-              override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                val scheme = request.url.scheme?.lowercase()
-                return scheme != "http" && scheme != "https"
-              }
-
-              override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
-                loading = true
-                videoUrl = null
-                currentUrl = url
-              }
-
-              override fun onPageFinished(view: WebView, url: String) {
-                loading = false
-              }
-
-              // Runs on a background thread, so hand the result back to the UI thread.
-              override fun shouldInterceptRequest(
-                view: WebView,
-                request: WebResourceRequest,
-              ): WebResourceResponse? {
-                val url = request.url.toString()
-                if (BrowserRules.isDirectVideo(url)) {
-                  view.post { if (!BrowserRules.isBlocked(view.url)) videoUrl = url }
-                }
-                return null
-              }
-            }
-            setDownloadListener { url, _, _, _, _ -> requestDownload(url, this.url) }
-            loadUrl(currentUrl.ifBlank { START_PAGE })
-            webView = this
-          }
-        },
-        onRelease = {
-          webView = null
-          it.destroy()
-        },
+        // Use the Activity context: the localized context cannot host WebView popups.
+        factory = { viewContext -> session.attach(activity ?: viewContext) },
+        onRelease = { session.pause() },
       )
 
-      videoUrl?.let { url ->
+      session.videoUrl?.let { url ->
         Button(
-          onClick = { requestDownload(url, currentUrl) },
+          onClick = { requestDownload(url, session.currentUrl) },
           modifier = Modifier.fillMaxWidth().padding(12.dp),
         ) {
           Text(stringResource(R.string.browser_download_video))
@@ -157,18 +210,17 @@ fun BrowserScreen(
 }
 
 @Composable
-private fun AddressBar(
-  pageUrl: String,
-  onGo: (String) -> Unit,
-  onClose: () -> Unit,
-) {
+private fun AddressBar(session: BrowserSession) {
   // Follows the page address, but keystrokes stay local to this composable.
-  var address by remember(pageUrl) { mutableStateOf(pageUrl) }
+  var address by remember(session.currentUrl) { mutableStateOf(session.currentUrl) }
   val focus = LocalFocusManager.current
 
   Row(verticalAlignment = Alignment.CenterVertically) {
-    IconButton(onClick = onClose) {
-      Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.browser_close))
+    IconButton(onClick = { session.back() }, enabled = session.canGoBack) {
+      Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.browser_back))
+    }
+    IconButton(onClick = { session.forward() }, enabled = session.canGoForward) {
+      Icon(Icons.AutoMirrored.Rounded.ArrowForward, stringResource(R.string.browser_forward))
     }
     OutlinedTextField(
       value = address,
@@ -180,11 +232,17 @@ private fun AddressBar(
         onGo = {
           if (address.isNotBlank()) {
             focus.clearFocus()
-            onGo(address)
+            session.go(address)
           }
         }
       ),
-      modifier = Modifier.weight(1f).padding(end = 8.dp),
+      modifier = Modifier.weight(1f),
     )
+    IconButton(onClick = { session.reload() }) {
+      Icon(Icons.Rounded.Refresh, stringResource(R.string.browser_reload))
+    }
+    IconButton(onClick = { session.home() }) {
+      Icon(Icons.Rounded.Home, stringResource(R.string.browser_home))
+    }
   }
 }

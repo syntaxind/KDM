@@ -136,4 +136,11 @@
     <string name="browser_unsupported">Jenis unduhan ini belum didukung</string>
     <string name="error_web_page">Server mengirim halaman web, bukan file</string>
     <string name="dialog_source_browser">Dari browser KDM</string>
+    <string name="nav_downloads">Unduhan</string>
+    <string name="msg_download_started">Unduhan dimulai</string>
+    <string name="action_view">Lihat</string>
+    <string name="browser_back">Kembali</string>
+    <string name="browser_forward">Maju</string>
+    <string name="browser_reload">Muat ulang</string>
+    <string name="browser_home">Beranda</string>
 </resources>

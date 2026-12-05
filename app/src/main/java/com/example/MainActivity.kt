@@ -32,6 +32,30 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.AppLanguage
 import com.example.model.DownloadTask
 import com.example.ui.BrowserScreen
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import com.example.ui.BrowserSession
 import com.example.ui.DownloadViewModel
 import com.example.ui.KatalisScreen
 import com.example.ui.UiToastEvent
@@ -39,6 +63,7 @@ import com.example.ui.theme.KatalisTheme
 import java.util.Locale
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalLayoutApi::class)
 class MainActivity : ComponentActivity() {
 
   private val viewModel: DownloadViewModel by viewModels {
@@ -73,11 +98,29 @@ class MainActivity : ComponentActivity() {
         val snackbarHostState = remember { SnackbarHostState() }
         val scope = rememberCoroutineScope()
         var showBrowser by rememberSaveable { mutableStateOf(false) }
+        val browserSession = rememberSaveable(saver = BrowserSession.Saver) { BrowserSession() }
+        DisposableEffect(browserSession) { onDispose { browserSession.destroy() } }
+        val browserSnackbar = remember { SnackbarHostState() }
+
+        // While browsing, stay on the page and only offer to show the download list.
+        fun confirmDownload() {
+          viewModel.confirmPendingDownload()
+          if (showBrowser) {
+            scope.launch {
+              val result = browserSnackbar.showSnackbar(
+                message = localizedContext.getString(R.string.msg_download_started),
+                actionLabel = localizedContext.getString(R.string.action_view),
+                duration = SnackbarDuration.Short,
+              )
+              if (result == SnackbarResult.ActionPerformed) showBrowser = false
+            }
+          }
+        }
 
         val notificationPermissionLauncher = rememberLauncherForActivityResult(
           contract = ActivityResultContracts.RequestPermission(),
         ) { _ ->
-          viewModel.confirmPendingDownload()
+          confirmDownload()
         }
 
         LaunchedEffect(localizedContext) {
@@ -86,95 +129,130 @@ class MainActivity : ComponentActivity() {
               UiToastEvent.RestartedWithoutRange -> localizedContext.getString(R.string.msg_restart_no_range)
               UiToastEvent.UnsupportedLink -> localizedContext.getString(R.string.error_unsupported_scheme)
             }
-            snackbarHostState.showSnackbar(message)
+            (if (showBrowser) browserSnackbar else snackbarHostState).showSnackbar(message)
           }
         }
 
         KatalisTheme(themeMode = uiState.preferences.themeMode) {
-          KatalisScreen(
-            state = uiState,
-            snackbarHostState = snackbarHostState,
-            onSelectTab = viewModel::selectTab,
-            onSelectCategory = viewModel::selectCategory,
-            onToggleSearch = viewModel::toggleSearch,
-            onSearchQueryChange = viewModel::updateSearchQuery,
-            onSortOrderChange = viewModel::setSortOrder,
-            onOpenAddUrl = { viewModel.openAddUrlDialog() },
-            onOpenBrowser = { showBrowser = true },
-            onDismissAddUrl = viewModel::dismissAddUrlDialog,
-            onSubmitManualUrl = { url, name ->
-              viewModel.submitManualUrlForConfirmation(
-                rawUrl = url,
-                customFileName = name,
-                errorResInvalid = R.string.error_invalid_url,
-              )
-            },
-            onPendingFileNameChange = viewModel::updatePendingFileName,
-            onConfirmPendingDownload = {
-              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                ContextCompat.checkSelfPermission(
-                  this,
-                  Manifest.permission.POST_NOTIFICATIONS,
-                ) != PackageManager.PERMISSION_GRANTED
-              ) {
-                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-              } else {
-                viewModel.confirmPendingDownload()
+          val keyboardOpen = WindowInsets.isImeVisible
+          Column(modifier = Modifier.fillMaxSize()) {
+            Box(
+              modifier = Modifier
+                .weight(1f)
+                // The bottom bar already covers the navigation bar area.
+                .then(if (keyboardOpen) Modifier else Modifier.consumeWindowInsets(WindowInsets.navigationBars)),
+            ) {
+                KatalisScreen(
+                  state = uiState,
+                  snackbarHostState = snackbarHostState,
+                  onSelectTab = viewModel::selectTab,
+                  onSelectCategory = viewModel::selectCategory,
+                  onToggleSearch = viewModel::toggleSearch,
+                  onSearchQueryChange = viewModel::updateSearchQuery,
+                  onSortOrderChange = viewModel::setSortOrder,
+                  onOpenAddUrl = { viewModel.openAddUrlDialog() },
+                  onDismissAddUrl = viewModel::dismissAddUrlDialog,
+                  onSubmitManualUrl = { url, name ->
+                    viewModel.submitManualUrlForConfirmation(
+                      rawUrl = url,
+                      customFileName = name,
+                      errorResInvalid = R.string.error_invalid_url,
+                    )
+                  },
+                  onPendingFileNameChange = viewModel::updatePendingFileName,
+                  onConfirmPendingDownload = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                      ContextCompat.checkSelfPermission(
+                        this,
+                        Manifest.permission.POST_NOTIFICATIONS,
+                      ) != PackageManager.PERMISSION_GRANTED
+                    ) {
+                      notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                      confirmDownload()
+                    }
+                  },
+                  onCancelPendingDownload = viewModel::dismissPendingConfirmation,
+                  onPauseAll = {
+                    viewModel.pauseAll()
+                    scope.launch {
+                      snackbarHostState.showSnackbar(localizedContext.getString(R.string.msg_paused_all))
+                    }
+                  },
+                  onResumeAll = {
+                    viewModel.resumeAll()
+                    scope.launch {
+                      snackbarHostState.showSnackbar(localizedContext.getString(R.string.msg_resumed_all))
+                    }
+                  },
+                  onPauseItem = viewModel::pauseDownload,
+                  onResumeItem = viewModel::resumeDownload,
+                  onRetryItem = viewModel::retryDownload,
+                  onOpenItem = { task ->
+                    openDownloadedFile(
+                      task = task,
+                      onError = {
+                        scope.launch {
+                          snackbarHostState.showSnackbar(localizedContext.getString(R.string.msg_cannot_open_file))
+                        }
+                      },
+                    )
+                  },
+                  onShareItem = { task -> shareDownloadedFile(task) },
+                  onCopyUrl = { url ->
+                    copyUrlToClipboard(url)
+                    scope.launch {
+                      snackbarHostState.showSnackbar(localizedContext.getString(R.string.msg_url_copied))
+                    }
+                  },
+                  onToggleSelectItem = viewModel::toggleItemSelection,
+                  onSelectAllVisible = viewModel::selectAllVisible,
+                  onClearSelection = viewModel::clearSelection,
+                  onRequestDeleteSingle = viewModel::requestDeleteSingle,
+                  onRequestDeleteSelected = viewModel::requestDeleteSelected,
+                  onConfirmDeletePrompt = viewModel::confirmDeletePrompt,
+                  onDismissDeletePrompt = viewModel::dismissDeletePrompt,
+                  onClearCompleted = viewModel::clearCompleted,
+                  onClearFailed = viewModel::clearFailed,
+                  onClearAll = viewModel::clearAll,
+                  onShowPreferences = viewModel::setPreferencesSheetVisible,
+                  onThemeChange = viewModel::setThemeMode,
+                  onLanguageChange = viewModel::setLanguage,
+                )
+              // Drawn over the list; the confirmation dialog still appears above it.
+              if (showBrowser) {
+                BrowserScreen(
+                  session = browserSession,
+                  onDownload = viewModel::handleBrowserDownload,
+                  onExit = { showBrowser = false },
+                )
+                SnackbarHost(
+                  hostState = browserSnackbar,
+                  modifier = Modifier.align(Alignment.BottomCenter),
+                )
               }
-            },
-            onCancelPendingDownload = viewModel::dismissPendingConfirmation,
-            onPauseAll = {
-              viewModel.pauseAll()
-              scope.launch {
-                snackbarHostState.showSnackbar(localizedContext.getString(R.string.msg_paused_all))
+            }
+            if (!keyboardOpen) {
+              NavigationBar {
+                NavigationBarItem(
+                  selected = !showBrowser,
+                  onClick = { showBrowser = false },
+                  icon = {
+                    val active = uiState.tabCounts.active
+                    BadgedBox(badge = { if (active > 0) Badge { Text(active.toString()) } }) {
+                      Icon(Icons.Rounded.Download, contentDescription = null)
+                    }
+                  },
+                  label = { Text(localizedContext.getString(R.string.nav_downloads)) },
+                )
+                NavigationBarItem(
+                  selected = showBrowser,
+                  onClick = { showBrowser = true },
+                  icon = { Icon(Icons.Rounded.Language, contentDescription = null) },
+                  label = { Text(localizedContext.getString(R.string.action_browser)) },
+                )
               }
-            },
-            onResumeAll = {
-              viewModel.resumeAll()
-              scope.launch {
-                snackbarHostState.showSnackbar(localizedContext.getString(R.string.msg_resumed_all))
-              }
-            },
-            onPauseItem = viewModel::pauseDownload,
-            onResumeItem = viewModel::resumeDownload,
-            onRetryItem = viewModel::retryDownload,
-            onOpenItem = { task ->
-              openDownloadedFile(
-                task = task,
-                onError = {
-                  scope.launch {
-                    snackbarHostState.showSnackbar(localizedContext.getString(R.string.msg_cannot_open_file))
-                  }
-                },
-              )
-            },
-            onShareItem = { task -> shareDownloadedFile(task) },
-            onCopyUrl = { url ->
-              copyUrlToClipboard(url)
-              scope.launch {
-                snackbarHostState.showSnackbar(localizedContext.getString(R.string.msg_url_copied))
-              }
-            },
-            onToggleSelectItem = viewModel::toggleItemSelection,
-            onSelectAllVisible = viewModel::selectAllVisible,
-            onClearSelection = viewModel::clearSelection,
-            onRequestDeleteSingle = viewModel::requestDeleteSingle,
-            onRequestDeleteSelected = viewModel::requestDeleteSelected,
-            onConfirmDeletePrompt = viewModel::confirmDeletePrompt,
-            onDismissDeletePrompt = viewModel::dismissDeletePrompt,
-            onClearCompleted = viewModel::clearCompleted,
-            onClearFailed = viewModel::clearFailed,
-            onClearAll = viewModel::clearAll,
-            onShowPreferences = viewModel::setPreferencesSheetVisible,
-            onThemeChange = viewModel::setThemeMode,
-            onLanguageChange = viewModel::setLanguage,
-          )
-          // Drawn over the list; the confirmation dialog still appears above it.
-          if (showBrowser) {
-            BrowserScreen(
-              onDownload = viewModel::handleBrowserDownload,
-              onClose = { showBrowser = false },
-            )
+            }
           }
         }
       }
