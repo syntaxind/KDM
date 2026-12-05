@@ -49,7 +49,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.example.R
 import com.example.util.BrowserRules
 
-private const val START_PAGE = "https://duckduckgo.com/"
+private const val START_PAGE = "https://www.google.com/"
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -57,12 +57,10 @@ fun BrowserScreen(
   onDownload: (String) -> Unit,
   onClose: () -> Unit,
 ) {
-  var address by rememberSaveable { mutableStateOf("") }
   var currentUrl by rememberSaveable { mutableStateOf("") }
   var videoUrl by remember { mutableStateOf<String?>(null) }
   var loading by remember { mutableStateOf(false) }
   var webView by remember { mutableStateOf<WebView?>(null) }
-  val focus = LocalFocusManager.current
   val context = LocalContext.current
   val activity = LocalActivity.current
   val blockedMessage = stringResource(R.string.browser_blocked)
@@ -85,27 +83,11 @@ fun BrowserScreen(
 
   Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
     Column(modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) {
-      Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onClose) {
-          Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.browser_close))
-        }
-        OutlinedTextField(
-          value = address,
-          onValueChange = { address = it },
-          placeholder = { Text(stringResource(R.string.browser_address_hint)) },
-          singleLine = true,
-          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
-          keyboardActions = KeyboardActions(
-            onGo = {
-              if (address.isNotBlank()) {
-                focus.clearFocus()
-                webView?.loadUrl(BrowserRules.toAddress(address))
-              }
-            }
-          ),
-          modifier = Modifier.weight(1f).padding(end = 8.dp),
-        )
-      }
+      AddressBar(
+        pageUrl = currentUrl,
+        onGo = { webView?.loadUrl(BrowserRules.toAddress(it)) },
+        onClose = onClose,
+      )
       if (loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
 
       AndroidView(
@@ -133,7 +115,6 @@ fun BrowserScreen(
                 loading = true
                 videoUrl = null
                 currentUrl = url
-                address = url
               }
 
               override fun onPageFinished(view: WebView, url: String) {
@@ -172,5 +153,38 @@ fun BrowserScreen(
         }
       }
     }
+  }
+}
+
+@Composable
+private fun AddressBar(
+  pageUrl: String,
+  onGo: (String) -> Unit,
+  onClose: () -> Unit,
+) {
+  // Follows the page address, but keystrokes stay local to this composable.
+  var address by remember(pageUrl) { mutableStateOf(pageUrl) }
+  val focus = LocalFocusManager.current
+
+  Row(verticalAlignment = Alignment.CenterVertically) {
+    IconButton(onClick = onClose) {
+      Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.browser_close))
+    }
+    OutlinedTextField(
+      value = address,
+      onValueChange = { address = it },
+      placeholder = { Text(stringResource(R.string.browser_address_hint)) },
+      singleLine = true,
+      keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
+      keyboardActions = KeyboardActions(
+        onGo = {
+          if (address.isNotBlank()) {
+            focus.clearFocus()
+            onGo(address)
+          }
+        }
+      ),
+      modifier = Modifier.weight(1f).padding(end = 8.dp),
+    )
   }
 }

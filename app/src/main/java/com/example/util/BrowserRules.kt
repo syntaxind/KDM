@@ -16,7 +16,7 @@ object BrowserRules {
     val text = input.trim()
     if (text.startsWith("http://", true) || text.startsWith("https://", true)) return text
     if (text.contains('.') && !text.contains(' ')) return "https://$text"
-    return "https://duckduckgo.com/?q=" + URLEncoder.encode(text, "UTF-8")
+    return "https://www.google.com/search?q=" + URLEncoder.encode(text, "UTF-8")
   }
 
   fun isBlocked(url: String?): Boolean {

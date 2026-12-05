@@ -103,7 +103,7 @@ class KatalisUnitTest {
     assertTrue(BrowserRules.isBlocked("https://m.youtube.com/watch?v=x"))
     assertFalse(BrowserRules.isBlocked("https://notyoutube.com/"))
     assertEquals("https://archive.org", BrowserRules.toAddress("archive.org"))
-    assertEquals("https://duckduckgo.com/?q=film+pendek", BrowserRules.toAddress("film pendek"))
+    assertEquals("https://www.google.com/search?q=film+pendek", BrowserRules.toAddress("film pendek"))
   }
 
   @Test
