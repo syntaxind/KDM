@@ -163,7 +163,7 @@ class MainActivity : ComponentActivity() {
                   onConfirmPendingDownload = {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                       ContextCompat.checkSelfPermission(
-                        this,
+                        this@MainActivity,
                         Manifest.permission.POST_NOTIFICATIONS,
                       ) != PackageManager.PERMISSION_GRANTED
                     ) {
