@@ -108,6 +108,8 @@ class HttpDownloadEngine(
           retryCount = attempt,
         )
       } catch (e: Exception) {
+        // A cancelled call surfaces as IOException; do not treat it as a network error.
+        coroutineContext.ensureActive()
         val bytesNow = SegmentStore.downloadedBytes(stagingFile)
         if (bytesNow >= bytesAtLastFailure + pieceBytes) attempt = 0
         bytesAtLastFailure = bytesNow

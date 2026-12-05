@@ -163,7 +163,8 @@ class SegmentedDownloadTest {
     PlaybackPriority.clear(file)
     GrowingFile(file).use {
       assertTrue(it.availableFrom(300_000L) > 0L)
-      assertEquals(0L, it.availableFrom(0L))
+      // Four workers: the two pieces from the player position, then the first two.
+      assertEquals(0L, it.availableFrom(200_000L))
     }
   }
 
