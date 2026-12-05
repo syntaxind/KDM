@@ -172,7 +172,7 @@ class MainActivity : ComponentActivity() {
           // Drawn over the list; the confirmation dialog still appears above it.
           if (showBrowser) {
             BrowserScreen(
-              onDownload = viewModel::handleDeepLink,
+              onDownload = viewModel::handleBrowserDownload,
               onClose = { showBrowser = false },
             )
           }

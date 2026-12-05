@@ -134,4 +134,6 @@
     <string name="browser_download_video">Unduh video ini</string>
     <string name="browser_blocked">Unduhan dari layanan ini tidak didukung</string>
     <string name="browser_unsupported">Jenis unduhan ini belum didukung</string>
+    <string name="error_web_page">Server mengirim halaman web, bukan file</string>
+    <string name="dialog_source_browser">Dari browser KDM</string>
 </resources>

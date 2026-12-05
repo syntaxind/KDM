@@ -48,6 +48,7 @@ enum class LinkSource {
   MANUAL,
   SHARE_INTENT,
   DEEP_LINK,
+  BROWSER,
 }
 
 data class PendingDownloadRequest(

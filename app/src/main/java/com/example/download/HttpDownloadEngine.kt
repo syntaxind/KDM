@@ -192,6 +192,9 @@ class HttpDownloadEngine(
 
       val serverMime = res.header("Content-Type")?.substringBefore(';')?.trim()
       val serverFileName = parseContentDispositionFileName(res.header("Content-Disposition"))
+      if (isUnexpectedWebPage(serverMime, res.header("Content-Disposition"), task)) {
+        throw NonRetryableException(ERROR_WEB_PAGE)
+      }
       if (!serverFileName.isNullOrBlank() || !serverMime.isNullOrBlank()) {
         val candidateName = serverFileName ?: task.fileName
         val detectedCategory = CategoryDetector.detect(candidateName, serverMime)
@@ -311,6 +314,18 @@ class HttpDownloadEngine(
         .followRedirects(true)
         .followSslRedirects(true)
         .build()
+
+    /** Stored as the task's error message and translated by the UI. */
+    const val ERROR_WEB_PAGE = "error:web_page"
+
+    /** A web page sent instead of the file, e.g. a login or "please wait" page. */
+    private fun isUnexpectedWebPage(mime: String?, disposition: String?, task: DownloadTask): Boolean {
+      val isHtml = mime.equals("text/html", true) || mime.equals("application/xhtml+xml", true)
+      if (!isHtml || disposition?.trim()?.startsWith("attachment", true) == true) return false
+      // Saving a page on purpose is still allowed.
+      val askedFor = listOf(task.fileName, task.url.substringBefore('?').substringBefore('#'))
+      return askedFor.none { it.endsWith(".html", true) || it.endsWith(".htm", true) }
+    }
 
     internal fun parseTotalFromContentRange(header: String?): Long {
       if (header.isNullOrBlank()) return -1L

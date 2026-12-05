@@ -297,6 +297,13 @@ class DownloadViewModel(
     }
   }
 
+  fun handleBrowserDownload(url: String) {
+    handleDeepLink(url)
+    dialogState.update { state ->
+      state.copy(pendingConfirmation = state.pendingConfirmation?.copy(source = LinkSource.BROWSER))
+    }
+  }
+
   fun updatePendingFileName(newName: String) {
     dialogState.update { state ->
       val current = state.pendingConfirmation ?: return@update state

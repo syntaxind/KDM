@@ -174,6 +174,7 @@ fun ConfirmDownloadDialog(
           val sourceLabel = when (request.source) {
             LinkSource.SHARE_INTENT -> stringResource(R.string.dialog_source_share)
             LinkSource.DEEP_LINK -> stringResource(R.string.dialog_source_deeplink)
+            LinkSource.BROWSER -> stringResource(R.string.dialog_source_browser)
             LinkSource.MANUAL -> ""
           }
           Surface(

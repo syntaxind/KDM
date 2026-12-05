@@ -134,4 +134,6 @@
     <string name="browser_download_video">Download this video</string>
     <string name="browser_blocked">Downloading from this service is not supported</string>
     <string name="browser_unsupported">This kind of download is not supported yet</string>
+    <string name="error_web_page">The server sent a web page, not a file</string>
+    <string name="dialog_source_browser">From the KDM browser</string>
 </resources>

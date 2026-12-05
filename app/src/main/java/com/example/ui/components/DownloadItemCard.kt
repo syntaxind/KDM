@@ -54,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.download.HttpDownloadEngine
 import com.example.model.DownloadStatus
 import com.example.model.DownloadTask
 import com.example.util.Formatters
@@ -429,7 +430,11 @@ fun DownloadItemCard(
             modifier = Modifier.size(15.dp),
           )
           Text(
-            text = task.errorMessage,
+            text = if (task.errorMessage == HttpDownloadEngine.ERROR_WEB_PAGE) {
+              stringResource(R.string.error_web_page)
+            } else {
+              task.errorMessage
+            },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error,
             maxLines = 2,
