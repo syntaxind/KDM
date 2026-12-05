@@ -143,4 +143,5 @@
     <string name="browser_forward">Forward</string>
     <string name="browser_reload">Reload</string>
     <string name="browser_home">Home</string>
+    <string name="prefs_connections_label">Connections per download</string>
 </resources>

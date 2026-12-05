@@ -218,6 +218,7 @@ class MainActivity : ComponentActivity() {
                   onShowPreferences = viewModel::setPreferencesSheetVisible,
                   onThemeChange = viewModel::setThemeMode,
                   onLanguageChange = viewModel::setLanguage,
+                  onConnectionsChange = viewModel::setConnections,
                 )
               // Drawn over the list; the confirmation dialog still appears above it.
               if (showBrowser) {

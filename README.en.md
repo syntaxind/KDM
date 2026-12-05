@@ -9,6 +9,7 @@ An open source download manager for Android. No account, no ads.
 ## Features
 
 - HTTP/HTTPS downloads with pause, resume and automatic retry
+- Up to 8 connections per file when the server allows it (default 4)
 - All, Active, Completed and Failed tabs, with automatic categories
 - Built-in browser that captures download links and direct video files (MP4, WebM, MKV and similar)
 - Accepts links from the Share menu, the `katalisdm://` scheme, or Firefox for Android
@@ -16,7 +17,7 @@ An open source download manager for Android. No account, no ads.
 
 ## Not available yet
 
-Multi-connection downloads, torrent/magnet, HLS/DASH streams, desktop browser extensions, forwarding login cookies, and iOS. DRM content is not supported. YouTube downloads are blocked in the built-in browser.
+Torrent/magnet, HLS/DASH streams, desktop browser extensions, forwarding login cookies, and iOS. DRM content is not supported. YouTube downloads are blocked in the built-in browser.
 
 ## Privacy
 

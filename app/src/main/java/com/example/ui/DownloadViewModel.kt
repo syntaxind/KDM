@@ -381,6 +381,10 @@ class DownloadViewModel(
     viewModelScope.launch { preferencesRepository.setThemeMode(mode) }
   }
 
+  fun setConnections(count: Int) {
+    viewModelScope.launch { preferencesRepository.setConnections(count) }
+  }
+
   fun setLanguage(language: AppLanguage) {
     viewModelScope.launch { preferencesRepository.setLanguage(language) }
   }

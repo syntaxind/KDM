@@ -78,7 +78,8 @@ class DownloadManagerCoordinator(
     )
     stale.forEach { task ->
       if (!activeJobs.containsKey(task.id)) {
-        val fileLen = File(task.tempFilePath).takeIf { task.tempFilePath.isNotBlank() && it.exists() }?.length()
+        val fileLen = File(task.tempFilePath).takeIf { task.tempFilePath.isNotBlank() && it.exists() }
+          ?.let { SegmentStore.downloadedBytes(it) }
           ?: task.downloadedBytes
         repository.updateProgress(
           id = task.id,
@@ -133,7 +134,7 @@ class DownloadManagerCoordinator(
     val task = repository.getById(id) ?: return
     if (task.status == DownloadStatus.COMPLETED || task.status == DownloadStatus.FAILED) return
     val stagingLen = task.tempFilePath.takeIf { it.isNotBlank() }?.let { path ->
-      File(path).takeIf { it.exists() }?.length()
+      File(path).takeIf { it.exists() }?.let { SegmentStore.downloadedBytes(it) }
     } ?: task.downloadedBytes
     repository.updateProgress(
       id = id,
@@ -211,7 +212,7 @@ class DownloadManagerCoordinator(
       ids.forEach { id ->
         activeJobs.remove(id)?.cancelAndJoin()
         val task = repository.getById(id)
-        task?.tempFilePath?.takeIf { it.isNotBlank() }?.let { File(it).delete() }
+        task?.tempFilePath?.takeIf { it.isNotBlank() }?.let { SegmentStore.delete(File(it)) }
       }
       repository.deleteByIds(ids)
       syncForegroundService()
@@ -223,7 +224,7 @@ class DownloadManagerCoordinator(
       val items = repository.getByStatuses(listOf(status))
       items.forEach { task ->
         activeJobs.remove(task.id)?.cancelAndJoin()
-        task.tempFilePath.takeIf { it.isNotBlank() }?.let { File(it).delete() }
+        task.tempFilePath.takeIf { it.isNotBlank() }?.let { SegmentStore.delete(File(it)) }
       }
       repository.deleteByStatus(status)
       syncForegroundService()
@@ -404,7 +405,7 @@ class DownloadManagerCoordinator(
           repository.updateProgress(
             id = initialTask.id,
             status = DownloadStatus.FAILED,
-            downloadedBytes = if (stagingFile.exists()) stagingFile.length() else latestDownloaded,
+            downloadedBytes = if (stagingFile.exists()) SegmentStore.downloadedBytes(stagingFile) else latestDownloaded,
             totalBytes = latestTotal,
             supportsRange = latestSupportsRange,
             eTag = latestETag,
@@ -421,7 +422,7 @@ class DownloadManagerCoordinator(
       repository.updateProgress(
         id = initialTask.id,
         status = DownloadStatus.FAILED,
-        downloadedBytes = if (stagingFile.exists()) stagingFile.length() else latestDownloaded,
+        downloadedBytes = if (stagingFile.exists()) SegmentStore.downloadedBytes(stagingFile) else latestDownloaded,
         totalBytes = latestTotal,
         supportsRange = latestSupportsRange,
         eTag = latestETag,

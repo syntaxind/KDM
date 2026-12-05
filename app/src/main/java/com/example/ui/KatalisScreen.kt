@@ -138,6 +138,7 @@ fun KatalisScreen(
   onShowPreferences: (Boolean) -> Unit,
   onThemeChange: (com.example.data.ThemeMode) -> Unit,
   onLanguageChange: (com.example.data.AppLanguage) -> Unit,
+  onConnectionsChange: (Int) -> Unit,
 ) {
   var showSortDialog by remember { mutableStateOf(false) }
   var showDeleteMenu by remember { mutableStateOf(false) }
@@ -498,6 +499,7 @@ fun KatalisScreen(
       preferences = state.preferences,
       onThemeChange = onThemeChange,
       onLanguageChange = onLanguageChange,
+      onConnectionsChange = onConnectionsChange,
       onDismiss = { onShowPreferences(false) },
     )
   }
