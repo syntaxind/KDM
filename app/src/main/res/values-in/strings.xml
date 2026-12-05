@@ -143,4 +143,5 @@
     <string name="browser_forward">Maju</string>
     <string name="browser_reload">Muat ulang</string>
     <string name="browser_home">Beranda</string>
+    <string name="prefs_connections_label">Koneksi per unduhan</string>
 </resources>

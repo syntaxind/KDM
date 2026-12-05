@@ -9,6 +9,7 @@ Pengelola unduhan open source untuk Android. Tanpa akun dan tanpa iklan.
 ## Fitur
 
 - Unduhan HTTP/HTTPS dengan jeda, lanjut, dan coba ulang otomatis
+- Hingga 8 koneksi per file jika server mendukung (bawaan 4)
 - Tab Semua, Aktif, Selesai, Gagal, serta kategori otomatis
 - Browser bawaan yang menangkap tautan unduhan dan video langsung (MP4, WebM, MKV, dan sejenisnya)
 - Terima tautan lewat menu Bagikan, skema `katalisdm://`, atau Firefox Android
@@ -16,7 +17,7 @@ Pengelola unduhan open source untuk Android. Tanpa akun dan tanpa iklan.
 
 ## Belum tersedia
 
-Unduhan multi-koneksi, torrent/magnet, streaming HLS/DASH, ekstensi browser desktop, penerusan cookie login, dan iOS. Konten ber-DRM tidak didukung. Unduhan YouTube dari browser bawaan diblokir.
+Torrent/magnet, streaming HLS/DASH, ekstensi browser desktop, penerusan cookie login, dan iOS. Konten ber-DRM tidak didukung. Unduhan YouTube dari browser bawaan diblokir.
 
 ## Privasi
 

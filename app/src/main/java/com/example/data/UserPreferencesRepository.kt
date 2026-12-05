@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -26,6 +27,7 @@ enum class AppLanguage(val tag: String?) {
 data class UserPreferences(
   val themeMode: ThemeMode = ThemeMode.SYSTEM,
   val language: AppLanguage = AppLanguage.SYSTEM,
+  val connections: Int = 4,
 )
 
 class UserPreferencesRepository(private val context: Context) {
@@ -33,6 +35,7 @@ class UserPreferencesRepository(private val context: Context) {
   private object Keys {
     val THEME_MODE = stringPreferencesKey("theme_mode")
     val LANGUAGE = stringPreferencesKey("app_language")
+    val CONNECTIONS = intPreferencesKey("connections")
   }
 
   val preferences: Flow<UserPreferences> =
@@ -45,11 +48,15 @@ class UserPreferencesRepository(private val context: Context) {
         prefs[Keys.LANGUAGE]?.let { name ->
           runCatching { AppLanguage.valueOf(name) }.getOrNull()
         } ?: AppLanguage.SYSTEM
-      UserPreferences(themeMode = theme, language = lang)
+      UserPreferences(themeMode = theme, language = lang, connections = prefs[Keys.CONNECTIONS] ?: 4)
     }
 
   suspend fun setThemeMode(mode: ThemeMode) {
     context.dataStore.edit { it[Keys.THEME_MODE] = mode.name }
+  }
+
+  suspend fun setConnections(count: Int) {
+    context.dataStore.edit { it[Keys.CONNECTIONS] = count }
   }
 
   suspend fun setLanguage(language: AppLanguage) {

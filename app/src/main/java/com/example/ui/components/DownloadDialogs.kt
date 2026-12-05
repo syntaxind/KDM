@@ -414,6 +414,7 @@ fun PreferencesBottomSheet(
   preferences: UserPreferences,
   onThemeChange: (ThemeMode) -> Unit,
   onLanguageChange: (AppLanguage) -> Unit,
+  onConnectionsChange: (Int) -> Unit,
   onDismiss: () -> Unit,
 ) {
   ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -470,6 +471,24 @@ fun PreferencesBottomSheet(
               onClick = { onLanguageChange(lang) },
               label = { Text(stringResource(labelRes)) },
               modifier = Modifier.testTag("lang_chip_${lang.name.lowercase()}"),
+            )
+          }
+        }
+      }
+
+      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+          text = stringResource(R.string.prefs_connections_label),
+          style = MaterialTheme.typography.titleSmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          listOf(1, 2, 4, 8).forEach { count ->
+            FilterChip(
+              selected = preferences.connections == count,
+              onClick = { onConnectionsChange(count) },
+              label = { Text(count.toString()) },
+              modifier = Modifier.testTag("connections_chip_$count"),
             )
           }
         }

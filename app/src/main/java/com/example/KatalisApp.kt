@@ -8,6 +8,7 @@ import com.example.download.DownloadEngineRegistry
 import com.example.download.DownloadManagerCoordinator
 import com.example.download.HttpDownloadEngine
 import com.example.download.MediaStoreFileSaver
+import kotlinx.coroutines.flow.first
 
 class KatalisApp : Application() {
 
@@ -18,7 +19,7 @@ class KatalisApp : Application() {
   val engineRegistry: DownloadEngineRegistry by lazy {
     DownloadEngineRegistry(
       listOf(
-        HttpDownloadEngine(),
+        HttpDownloadEngine(connections = { preferencesRepository.preferences.first().connections }),
         // Future engines (e.g., TorrentDownloadEngine) plug in here
       )
     )

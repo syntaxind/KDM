@@ -4,6 +4,13 @@ import com.example.model.CategoryDetector
 import com.example.model.DownloadStatus
 import com.example.model.DownloadTask
 import java.io.File
+import okhttp3.Protocol
+import okhttp3.Dispatcher
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.joinAll
+import java.util.concurrent.atomic.AtomicLongArray
+import java.io.RandomAccessFile
 import java.io.FileOutputStream
 import java.io.IOException
 import java.net.URLDecoder
@@ -28,7 +35,17 @@ import kotlin.coroutines.resumeWithException
 
 class HttpDownloadEngine(
   private val okHttpClient: OkHttpClient = defaultClient(),
+  private val minSegmentedBytes: Long = MIN_SEGMENTED_BYTES,
+  private val connections: suspend () -> Int = { DEFAULT_CONNECTIONS },
 ) : DownloadEngine {
+
+  // HTTP/2 would share one TCP connection, so segments are forced onto separate ones.
+  private val segmentClient by lazy {
+    okHttpClient.newBuilder()
+      .protocols(listOf(Protocol.HTTP_1_1))
+      .dispatcher(Dispatcher().apply { maxRequests = 32; maxRequestsPerHost = 24 })
+      .build()
+  }
 
   override val engineId: String = ENGINE_ID
 
@@ -47,10 +64,10 @@ class HttpDownloadEngine(
     var attempt = task.retryCount
     val maxRetries = task.maxRetries
     var currentETag = task.eTag
+    var allowSegments = true
 
     while (true) {
       coroutineContext.ensureActive()
-      val existingBytes = if (stagingFile.exists()) stagingFile.length() else 0L
 
       listener.onStatusChanged(
         status = if (attempt > 0) DownloadStatus.RETRYING else DownloadStatus.CONNECTING,
@@ -58,6 +75,12 @@ class HttpDownloadEngine(
       )
 
       try {
+        if (allowSegments) {
+          val segmented = downloadSegmented(task, stagingFile, listener)
+          if (segmented != null) return segmented
+        }
+        if (SegmentStore.exists(stagingFile)) SegmentStore.delete(stagingFile)
+        val existingBytes = if (stagingFile.exists()) stagingFile.length() else 0L
         val outcome = executeSingleAttempt(
           task = task,
           stagingFile = stagingFile,
@@ -74,6 +97,11 @@ class HttpDownloadEngine(
         }
       } catch (ce: CancellationException) {
         throw ce
+      } catch (e: SingleConnectionFallback) {
+        // The server changed the file or refuses parallel requests: start over with one.
+        SegmentStore.delete(stagingFile)
+        allowSegments = false
+        currentETag = null
       } catch (e: NonRetryableException) {
         return DownloadEngineResult.Failure(
           message = e.message ?: "HTTP download failed",
@@ -100,6 +128,196 @@ class HttpDownloadEngine(
     }
   }
 
+  /**
+   * Downloads with several connections. Returns null when this download should use a single
+   * connection instead (small file, no range support, or a partial single download exists).
+   */
+  private suspend fun downloadSegmented(
+    task: DownloadTask,
+    stagingFile: File,
+    listener: DownloadEngineListener,
+  ): DownloadEngineResult.Success? {
+    val limit = connections().coerceIn(1, MAX_CONNECTIONS)
+    var saved: SegmentPlan? = null
+    if (SegmentStore.exists(stagingFile)) {
+      saved = SegmentStore.load(stagingFile)
+      if (saved == null) SegmentStore.delete(stagingFile)
+    }
+    if (saved == null && (limit < 2 || stagingFile.length() > 0L)) return null
+
+    var mimeType: String? = task.mimeType
+    var serverFileName: String? = null
+    val plan = saved ?: run {
+      val request = request(task).header("Range", "bytes=0-0").build()
+      val call = segmentClient.newCall(request)
+      call.awaitResponse().use { res ->
+        val total = parseTotalFromContentRange(res.header("Content-Range"))
+        // Without a validator a changed file could not be detected, so do not split it.
+        val validator = res.header("ETag")?.takeUnless { it.startsWith("W/") }
+          ?: res.header("Last-Modified")
+        if (res.code != 206 || total < minSegmentedBytes || validator == null) {
+          call.cancel()
+          return null
+        }
+        mimeType = res.header("Content-Type")?.substringBefore(';')?.trim()
+        val disposition = res.header("Content-Disposition")
+        if (isUnexpectedWebPage(mimeType, disposition, task)) {
+          throw NonRetryableException(ERROR_WEB_PAGE)
+        }
+        serverFileName = parseContentDispositionFileName(disposition)
+        listener.onMetadataDetected(
+          suggestedFileName = serverFileName,
+          mimeType = mimeType,
+          detectedCategory = CategoryDetector.detect(serverFileName ?: task.fileName, mimeType),
+        )
+        newPlan(total, validator, limit)
+      }
+    }
+
+    if (saved == null) {
+      // Plan first, then preallocate (see SegmentStore).
+      stagingFile.delete()
+      stagingFile.createNewFile()
+      RandomAccessFile(stagingFile, "rw").use { file ->
+        SegmentStore.save(stagingFile, plan)
+        file.setLength(plan.total)
+      }
+    }
+
+    val done = AtomicLongArray(plan.segments.map { it.done }.toLongArray())
+    fun snapshot() = plan.copy(
+      segments = plan.segments.mapIndexed { i, s -> s.copy(done = done.get(i)) }
+    )
+    suspend fun report(speed: Long) = listener.onProgress(
+      downloadedBytes = snapshot().downloaded,
+      totalBytes = plan.total,
+      speedBytesPerSec = speed,
+      supportsRange = true,
+      eTag = plan.validator,
+    )
+
+    listener.onStatusChanged(DownloadStatus.DOWNLOADING, task.retryCount)
+    report(0L)
+
+    try {
+      coroutineScope {
+        val reporter = launch {
+          var lastBytes = snapshot().downloaded
+          var lastTime = System.nanoTime()
+          while (true) {
+            delay(PROGRESS_INTERVAL_NS / 1_000_000L)
+            val current = snapshot()
+            val now = System.nanoTime()
+            val speed = (current.downloaded - lastBytes) * 1_000_000_000L / (now - lastTime).coerceAtLeast(1L)
+            lastBytes = current.downloaded
+            lastTime = now
+            SegmentStore.save(stagingFile, current)
+            report(speed)
+          }
+        }
+        val slots = Semaphore(limit)
+        plan.segments.indices
+          .filter { done.get(it) < plan.segments[it].length }
+          .map { i ->
+            launch(Dispatchers.IO) {
+              slots.withPermit { downloadSegment(task, stagingFile, plan, i, done) }
+            }
+          }
+          .joinAll()
+        reporter.cancel()
+      }
+    } finally {
+      // Every writer has stopped here, so the saved progress matches the file.
+      if (SegmentStore.exists(stagingFile)) SegmentStore.save(stagingFile, snapshot())
+    }
+
+    if (snapshot().downloaded != plan.total || stagingFile.length() != plan.total) {
+      throw IOException("Incomplete download")
+    }
+    report(0L)
+    SegmentStore.finish(stagingFile)
+    return DownloadEngineResult.Success(
+      finalBytes = plan.total,
+      totalBytes = plan.total,
+      mimeType = mimeType,
+      fileNameFromServer = serverFileName,
+    )
+  }
+
+  private suspend fun downloadSegment(
+    task: DownloadTask,
+    stagingFile: File,
+    plan: SegmentPlan,
+    index: Int,
+    done: AtomicLongArray,
+  ) = coroutineScope {
+    val segment = plan.segments[index]
+    val from = segment.start + done.get(index)
+    val request = request(task)
+      .header("Range", "bytes=$from-${segment.end}")
+      .header("If-Range", plan.validator)
+      .build()
+    val call = segmentClient.newCall(request)
+    val canceller = launch(Dispatchers.Unconfined) {
+      try {
+        awaitCancellation()
+      } finally {
+        call.cancel()
+      }
+    }
+    try {
+      call.awaitResponse().use { res ->
+        val code = res.code
+        val hasProgress = (0 until done.length()).any { done.get(it) > 0L }
+        // 200 means the file changed; early refusals mean parallel requests are unwanted.
+        if (code == 200 || code == 416 || (!hasProgress && code in listOf(403, 429, 503))) {
+          throw SingleConnectionFallback()
+        }
+        if (code in listOf(400, 401, 403, 404, 410)) {
+          throw NonRetryableException("HTTP $code ${res.message}".trim())
+        }
+        if (code != 206) throw IOException("HTTP $code ${res.message}".trim())
+        val range = res.header("Content-Range").orEmpty()
+        if (!range.startsWith("bytes $from-") || parseTotalFromContentRange(range) != plan.total) {
+          throw SingleConnectionFallback()
+        }
+
+        val input = res.body?.byteStream() ?: throw IOException("Empty response body")
+        RandomAccessFile(stagingFile, "rw").use { output ->
+          output.seek(from)
+          val buffer = ByteArray(16 * 1024)
+          var remaining = segment.end - from + 1
+          while (remaining > 0L) {
+            coroutineContext.ensureActive()
+            val read = input.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
+            if (read == -1) throw IOException("Connection closed early")
+            output.write(buffer, 0, read)
+            remaining -= read
+            done.addAndGet(index, read.toLong())
+          }
+        }
+      }
+    } catch (e: IOException) {
+      // A cancelled call surfaces as IOException; report it as cancellation.
+      coroutineContext.ensureActive()
+      throw e
+    } finally {
+      canceller.cancel()
+    }
+  }
+
+  private fun request(task: DownloadTask) = Request.Builder()
+    .url(task.url)
+    .header("User-Agent", USER_AGENT)
+
+  private fun newPlan(total: Long, validator: String, count: Int): SegmentPlan {
+    val size = total / count
+    val segments = (0 until count).map { i ->
+      Segment(start = i * size, end = if (i == count - 1) total - 1 else (i + 1) * size - 1, done = 0L)
+    }
+    return SegmentPlan(total, validator, segments)
+  }
+
   private suspend fun executeSingleAttempt(
     task: DownloadTask,
     stagingFile: File,
@@ -107,9 +325,7 @@ class HttpDownloadEngine(
     knownETag: String?,
     listener: DownloadEngineListener,
   ): AttemptOutcome {
-    val requestBuilder = Request.Builder()
-      .url(task.url)
-      .header("User-Agent", "KatalisDownloadManager/1.0 (Android)")
+    val requestBuilder = request(task)
 
     if (resumeOffset > 0L) {
       requestBuilder.header("Range", "bytes=$resumeOffset-")
@@ -302,8 +518,14 @@ class HttpDownloadEngine(
 
   private class NonRetryableException(message: String) : Exception(message)
 
+  private class SingleConnectionFallback : Exception()
+
   companion object {
     const val ENGINE_ID = "HTTP"
+    const val DEFAULT_CONNECTIONS = 4
+    const val MAX_CONNECTIONS = 8
+    private const val MIN_SEGMENTED_BYTES = 4L * 1024 * 1024
+    private const val USER_AGENT = "KatalisDownloadManager/1.0 (Android)"
     private const val PROGRESS_INTERVAL_NS = 250_000_000L
 
     fun defaultClient(): OkHttpClient =
